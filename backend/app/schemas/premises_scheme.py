@@ -61,6 +61,10 @@ class ShortPremiseResponse(ORMBase):
     address: ShortAddressResponse
 
 
+class SetPremiseInCache(ShortPremiseResponse):
+    pass
+
+
 class PremiseCreate(ORMBase):
     premise_type: Literal[
         "apartments", "house", "country_house", "commercial", "warehouse"
