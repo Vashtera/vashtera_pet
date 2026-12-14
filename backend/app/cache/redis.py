@@ -6,7 +6,7 @@ class RedisCacheBackend:
         self.redis = Redis.from_url(redis_url, decode_responses=True)
         self.cache_ttl_seconds = cache_ttl_seconds
 
-    async def set_for_viewing_history(self, key: str, value: str) -> None:
+    async def set_for_viewing_history(self, key: str, value: dict) -> None:
         await self.redis.lpush(key, value)
         await self.redis.ltrim(key, 0, 4)
 
