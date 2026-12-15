@@ -15,7 +15,6 @@ class Settings(BaseSettings):
     database_url: str
 
     redis_url: str
-    redis_port: int
 
     secret_key: SecretStr
     algorithm: str = "HS256"
