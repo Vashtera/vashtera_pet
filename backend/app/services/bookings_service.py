@@ -1,7 +1,8 @@
 import logging
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 
+from core.config import settings
 from fastapi import HTTPException, status
 from repositories.bookings_repo import BookingRepo, BookingStatus
 from repositories.payments_repo import PaymentRepo
@@ -161,8 +162,12 @@ class BookingService:
             # If an error occurs in the previous balance deduction function,
             # the released_payment creation function will not be called, and the transaction will be rolled back using `rollback()`.
 
+            expires_at = datetime.now(timezone.utc) + timedelta(
+                minutes=settings.booking_hold_minutes
+            )
+
             new_booking = await self.booking_repo.create_booking(
-                renter_id, booking, new_payment.id
+                renter_id, booking, new_payment.id, expires_at
             )
             # Finally, if the previous functions execute successfully,
             # the booking will be created and the ID of the newly created released_payment will be passed to it.

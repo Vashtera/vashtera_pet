@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime
 from enum import StrEnum
 
 from models.bookings_model import Booking
@@ -63,6 +63,7 @@ class BookingRepo:
         new_renter_id: int,
         booking: BookingCreate,
         new_payment_id: int,
+        expires_at_time: datetime,
     ) -> Booking | None:
         """
         Creating a booking for an authenticated user
@@ -80,6 +81,7 @@ class BookingRepo:
             # Substitution into the booking date range
             during=Range(booking.date_from, booking.date_to),
             payment_id=new_payment_id,
+            expires_at=expires_at_time,
         )
         self.session.add(db_booking)
         await self.session.flush()
