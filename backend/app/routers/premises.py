@@ -46,7 +46,7 @@ async def get_all_premises(db: PremiseService = Depends(get_premise_service)):
 )
 async def get_premise_by_id(
     premise_id: int,
-    current_user: CurrentUser,
+    current_user: CurrentUser | None,
     db: PremiseService = Depends(get_premise_service),
 ):
     """Returns a single premise by its identifier.
