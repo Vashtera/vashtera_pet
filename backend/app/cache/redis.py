@@ -5,9 +5,8 @@ from schemas.premises_scheme import SetPremiseInCache
 
 
 class RedisCacheBackend:
-    def __init__(self, redis_url: str, cache_ttl_seconds: int | None = None):
+    def __init__(self, redis_url: str):
         self.redis = Redis.from_url(redis_url, decode_responses=True)
-        self.cache_ttl_seconds = cache_ttl_seconds
 
     async def _get_json_list(self, key: str) -> list[dict]:
         raw_data = await self.redis.lrange(key, 0, -1)
