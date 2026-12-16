@@ -139,6 +139,15 @@ class BookingRepo:
         await self.session.execute(stmt)
         await self.session.flush()
 
+    async def update_status_to_expired(self, booking_id: int) -> None:
+        stmt = (
+            update(Booking)
+            .where(Booking.id == booking_id)
+            .values(status=BookingStatus.EXPIRED)
+        )
+        await self.session.execute(stmt)
+        await self.session.flush()
+
     async def get_arrival_date_by_id(self, booking_id: int) -> date | None:
         """Return the check-in date of a confirmed booking.
 
