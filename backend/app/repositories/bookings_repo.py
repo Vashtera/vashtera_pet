@@ -95,6 +95,13 @@ class BookingRepo:
         result = await self.session.execute(stmt)
         return result.scalar_one_or_none()
 
+    async def get_pending_booking_ids_for_expire(self, now: datetime) -> list[int]:
+        stmt = select(Booking.id).where(
+            Booking.status == BookingStatus.PENDING, Booking.expires_at > now
+        )
+        result = await self.session.execute(stmt)
+        return result.scalars().all()
+
     async def get_finished_booking_ids(self, today: date) -> list[int]:
         """Return IDs of confirmed bookings whose stay is already over.
 
@@ -118,7 +125,7 @@ class BookingRepo:
     async def update_status_to_confirmed(self, booking_id: int) -> None:
         stmt = (
             update(Booking)
-            .where(Booking.id == booking_id)
+            .where(Booking.id == booking_id, Booking.status == BookingStatus.PENDING)
             .values(status=BookingStatus.CONFIRMED)
         )
         await self.session.execute(stmt)
@@ -134,7 +141,7 @@ class BookingRepo:
         """
         stmt = (
             update(Booking)
-            .where(Booking.id == booking_id)
+            .where(Booking.id == booking_id, Booking.status == BookingStatus.CONFIRMED)
             .values(status=BookingStatus.COMPLETED)
         )
         await self.session.execute(stmt)
@@ -151,7 +158,7 @@ class BookingRepo:
         """
         stmt = (
             update(Booking)
-            .where(Booking.id == booking_id)
+            .where(Booking.id == booking_id, Booking.status == BookingStatus.CONFIRMED)
             .values(status=BookingStatus.CANCELLED)
         )
         await self.session.execute(stmt)
@@ -160,7 +167,7 @@ class BookingRepo:
     async def update_status_to_expired(self, booking_id: int) -> None:
         stmt = (
             update(Booking)
-            .where(Booking.id == booking_id)
+            .where(Booking.id == booking_id, Booking.status == BookingStatus.PENDING)
             .values(status=BookingStatus.EXPIRED)
         )
         await self.session.execute(stmt)

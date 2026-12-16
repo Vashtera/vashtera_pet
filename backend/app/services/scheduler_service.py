@@ -1,5 +1,5 @@
 import logging
-from datetime import datetime
+from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
@@ -45,6 +45,19 @@ async def process_finished_bookings() -> None:
                 logger.exception("Failed to complete booking %s", booking_id)
 
 
+async def expire_pending_booking() -> None:
+    now = datetime.now(timezone.utc)
+
+    async with AsyncSessionFactory() as session:
+        ids = await BookingRepo(session).get_pending_booking_ids_for_expire(now)
+
+    logger.info("Found %d pending bookings for expire", len(ids))
+
+    for booking_id in ids:
+        async with AsyncSessionFactory() as session:
+            await BookingRepo(session).update_status_to_expired(booking_id)
+
+
 # In-process scheduler. Coroutine jobs run in the event loop of the app.
 # coalesce=True: missed runs are merged into one;
 # max_instances=1: two copies of the job never run at the same time.
@@ -56,3 +69,4 @@ scheduler = AsyncIOScheduler(
 # Run every day at 15:00 (Asia/Aqtobe), after the usual check-out time.
 # TODO must be "cron", hour=15, minute=0
 scheduler.add_job(process_finished_bookings, "interval", minutes=1)
+scheduler.add_job(expire_pending_booking, "interval", minutes=1)
