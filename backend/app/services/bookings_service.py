@@ -171,6 +171,10 @@ class BookingService:
             )
             # Finally, if the previous functions execute successfully,
             # the booking will be created and the ID of the newly created released_payment will be passed to it.
+            new_booking_id = await self.booking_repo.get_a_new_booking_id_by_renter_id(
+                renter_id
+            )
+            await self.booking_repo.update_status_to_confirmed(new_booking_id)
 
             await self.session.flush()
             await self.session.commit()
