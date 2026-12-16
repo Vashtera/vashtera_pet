@@ -10,9 +10,11 @@ from sqlalchemy.orm import selectinload
 
 
 class BookingStatus(StrEnum):
+    PENDING = "pending"
     CONFIRMED = "confirmed"
     COMPLETED = "completed"
     CANCELLED = "cancelled"
+    EXPIRED = "expired"
 
 
 class BookingRepo:

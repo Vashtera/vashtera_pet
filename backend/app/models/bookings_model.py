@@ -36,6 +36,6 @@ class Booking(Base):
         ExcludeConstraint(
             ("premise_id", "="),
             ("during", "&&"),
-            where=text("status NOT IN ('completed', 'cancelled')"),
+            where=text("status NOT IN ('completed', 'cancelled', 'expired')"),
         ),
     )
