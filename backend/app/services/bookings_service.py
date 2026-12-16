@@ -12,7 +12,7 @@ from schemas.bookings_scheme import BookingCreate
 from schemas.payments_scheme import PaymentCreate
 from services.payments_service import PaymentService
 from sqlalchemy.dialects.postgresql import Range
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 logger = logging.getLogger(__name__)
@@ -198,6 +198,18 @@ class BookingService:
                 raise HTTPException(status_code=409, detail="Dates are already booked")
             logger.exception(
                 "Unexpected integrity error while creating booking: premise_id=%s",
+                booking.premise_id,
+            )
+            raise
+        except OperationalError as e:
+            await self.session.rollback()
+            if getattr(e.orig, "sqlstate", None) == "40P01":
+                logger.warning(
+                    "Deadlock while creating booking: premise_id=%s", booking.premise_id
+                )
+                raise HTTPException(status_code=409, detail="Dates are already booked")
+            logger.exception(
+                "Unexpected database error while creating booking: premise_id=%s",
                 booking.premise_id,
             )
             raise

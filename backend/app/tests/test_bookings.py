@@ -171,9 +171,8 @@ async def test_create_double_bookings(concurrent_client: AsyncClient, db_session
     payments = await db_session.scalar(select(func.count()).select_from(Payment))
     assert payments == 1
 
-    balance_1 = await _balance(db_session, 2)
-    balance_2 = await _balance(db_session, 3)
-    assert sorted([balance_1, balance_2]) == [Decimal("30000"), Decimal("50000")]
+    balances = [await _balance(db_session, user_id) for user_id in range(2, 7)]
+    assert sorted(balances) == [Decimal("30000")] + [Decimal("50000")] * 4
 
 
 @pytest.mark.anyio
