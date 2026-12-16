@@ -53,6 +53,7 @@ class PremiseService:
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail=f"Premise with id {premise_id} not founded",
             )
+        await self.cache.set_for_viewing_history(user_id, premise)
         return premise
 
     async def get_premises_by_city(self, premise_city: str) -> list:
