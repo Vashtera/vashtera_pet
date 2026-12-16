@@ -88,6 +88,13 @@ class BookingRepo:
         await self.session.refresh(db_booking)
         return db_booking
 
+    async def get_a_new_booking_id_by_renter_id(self, renter_id: int) -> int:
+        stmt = select(Booking.id).where(
+            Booking.renter_id == renter_id, Booking.status == BookingStatus.PENDING
+        )
+        result = await self.session.execute(stmt)
+        return result.scalar_one_or_none()
+
     async def get_finished_booking_ids(self, today: date) -> list[int]:
         """Return IDs of confirmed bookings whose stay is already over.
 
