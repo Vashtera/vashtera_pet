@@ -17,7 +17,7 @@ class Booking(Base):
         ForeignKey("users.id"), index=True, nullable=False
     )
     during: Mapped[Range[datetime]] = mapped_column(DATERANGE, nullable=False)
-    # "pending", "confirmed", "completed", "cancelled"
+    # "pending", "confirmed", "completed", "cancelled", "expired"
     status: Mapped[str] = mapped_column(String(64), nullable=False, default="pending")
     expires_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False

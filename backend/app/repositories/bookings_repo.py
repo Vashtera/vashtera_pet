@@ -108,6 +108,15 @@ class BookingRepo:
         result = await self.session.execute(stmt)
         return result.scalars().all()
 
+    async def update_status_to_confirmed(self, booking_id: int) -> None:
+        stmt = (
+            update(Booking)
+            .where(Booking.id == booking_id)
+            .values(status=BookingStatus.CONFIRMED)
+        )
+        await self.session.execute(stmt)
+        await self.session.flush()
+
     async def update_status_to_completed(self, booking_id: int) -> None:
         """Set the booking status to ``completed``.
 
