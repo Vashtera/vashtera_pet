@@ -1,5 +1,7 @@
 import logging
 
+from cache.redis import RedisCacheBackend
+from core.config import settings
 from fastapi import HTTPException, status
 from repositories.premises_repo import PremiseRepo
 from schemas.premises_scheme import (
@@ -7,6 +9,7 @@ from schemas.premises_scheme import (
     FeatureCreate,
     PremiseCreate,
     PremiseUpdate,
+    SetPremiseInCache,
 )
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -16,11 +19,12 @@ logger = logging.getLogger(__name__)
 class PremiseService:
     def __init__(self, db: AsyncSession):
         self.session = PremiseRepo(db)
+        self.cache = RedisCacheBackend(settings.redis_url)
 
     async def get_all_premises(self):
         return await self.session.get_all_premises()
 
-    async def get_premise_by_id(self, premise_id: int):
+    async def get_premise_by_id(self, premise_id: int, user_id: int | None = None):
         """Retrieves a premise by its identifier.
 
         Queries the database layer and returns the matching premise.
@@ -37,6 +41,12 @@ class PremiseService:
             HTTPException: With status 404 (NOT FOUND) if no premise
                 with the given `premise_id` exists.
         """
+        if user_id is not None:
+            cached_premises = await self.cache.get_viewing_history(user_id)
+            for item in cached_premises:
+                if item.get("id") == premise_id:
+                    return SetPremiseInCache.model_validate(item)
+
         premise = await self.session.get_premise_by_id(premise_id)
         if not premise:
             raise HTTPException(

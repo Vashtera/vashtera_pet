@@ -61,7 +61,7 @@ class ShortPremiseResponse(ORMBase):
     address: ShortAddressResponse
 
 
-class SetPremiseInCache(ShortPremiseResponse):
+class SetPremiseInCache(PremiseResponse):
     pass
 
 

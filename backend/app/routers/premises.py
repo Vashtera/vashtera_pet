@@ -45,7 +45,9 @@ async def get_all_premises(db: PremiseService = Depends(get_premise_service)):
     "/{premise_id}", response_model=PremiseResponse, status_code=status.HTTP_200_OK
 )
 async def get_premise_by_id(
-    premise_id: int, db: PremiseService = Depends(get_premise_service)
+    premise_id: int,
+    current_user: CurrentUser,
+    db: PremiseService = Depends(get_premise_service),
 ):
     """Returns a single premise by its identifier.
 
@@ -56,7 +58,7 @@ async def get_premise_by_id(
     Returns:
         PremiseResponse: Detailed information about the premise.
     """
-    return await db.get_premise_by_id(premise_id)
+    return await db.get_premise_by_id(premise_id, current_user.id)
 
 
 @router.get(
