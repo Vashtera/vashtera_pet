@@ -1,0 +1,38 @@
+services:
+  backend:
+    image: booking_backend
+    build:
+      context: ./backend
+    ports:
+      - 8000:8000
+    depends_on:
+      db:
+        condition: service_healthy
+
+  redis:
+    image: redis:8.8.0
+    ports:
+    - 6379:6379
+
+  db:
+    image: postgres:14.22
+    restart: always
+    user: postgres
+    secrets:
+      - db-password
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    environment:
+      - POSTGRES_DB=${DB_NAME}
+      - POSGRES_PASSWORD=${DB_PASSWORD}
+      - POSTGRES_USER=${DB_USER}
+    expose:
+      - 5432
+    healthcheck:
+      test: [ "CMD", "pg_isready -u $${DB_USER} -d $${DB_NAME}" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+  volumes:
+   db-data:
+
