@@ -12,6 +12,8 @@ class Settings(BaseSettings):
         env_file_encoding="utf-8",
         extra="ignore",
     )
+    log_to_file: bool = True
+
     database_url: str
 
     redis_url: str

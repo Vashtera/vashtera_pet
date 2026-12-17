@@ -1,4 +1,4 @@
-from auth import CurrentUser
+from auth import CurrentUser, OptionalCurrentUser
 from database import get_db
 from fastapi import APIRouter, Depends, status
 from schemas.premises_scheme import (
@@ -46,7 +46,7 @@ async def get_all_premises(db: PremiseService = Depends(get_premise_service)):
 )
 async def get_premise_by_id(
     premise_id: int,
-    current_user: CurrentUser | None,
+    current_user: OptionalCurrentUser,
     db: PremiseService = Depends(get_premise_service),
 ):
     """Returns a single premise by its identifier.

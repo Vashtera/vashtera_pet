@@ -4,9 +4,12 @@ services:
     build:
       context: .
       dockerfile: backend/Dockerfile
+    env_file:
+      - backend/app/.env
     environment:
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
       REDIS_URL: redis://redis:6379/0
+      LOG_TO_FILE: "false"
     ports:
       - 8000:8000
     depends_on:
@@ -29,7 +32,7 @@ services:
     image: postgres:14.22
     user: postgres
     env_file:
-      - backend/.env
+      - backend/app/.env
     volumes:
       - db-data:/var/lib/postgresql/data
     expose:

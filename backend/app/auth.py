@@ -17,6 +17,11 @@ password_hash = PasswordHash.recommended()
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="api/users/auth/sign-in")
 
+oauth2_scheme_optional = OAuth2PasswordBearer(
+    tokenUrl="api/users/auth/sign-in",
+    auto_error=False,
+)
+
 
 def generate_reset_token() -> str:
     return secrets.token_urlsafe(32)
@@ -91,4 +96,26 @@ async def get_current_user(
     return user
 
 
+async def get_current_user_optional(
+    token: Annotated[str | None, Depends(oauth2_scheme_optional)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> User | None:
+    """Return the current user, or None for guests and invalid tokens."""
+    if token is None:
+        return None
+
+    user_id = verify_access_token(token)
+    if user_id is None:
+        return None
+
+    try:
+        user_id_int = int(user_id)
+    except (TypeError, ValueError):
+        return None
+
+    return await UserRepo(db).get_user_by_id(user_id_int)
+
+
 CurrentUser = Annotated[User, Depends(get_current_user)]
+
+OptionalCurrentUser = Annotated[User | None, Depends(get_current_user_optional)]
