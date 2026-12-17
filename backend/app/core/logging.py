@@ -25,7 +25,7 @@ import logging
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
-from app.core.config import settings  # pydantic-settings, has log_to_file: bool
+from core.config import settings  # pydantic-settings, has log_to_file: bool
 
 LOG_DIR = Path("logs")
 LOG_FILE = LOG_DIR / "vashtera.log"
