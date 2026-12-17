@@ -16,10 +16,9 @@ services:
 
   db:
     image: postgres:14.22
-    restart: always
     user: postgres
-    secrets:
-      - db-password
+    env_file:
+      - backend/.env
     volumes:
       - db-data:/var/lib/postgresql/data
     environment:
@@ -29,7 +28,7 @@ services:
     expose:
       - 5432
     healthcheck:
-      test: [ "CMD", "pg_isready -u $${DB_USER} -d $${DB_NAME}" ]
+      test: ["CMD", "pg_isready -u $${DB_USER} -d $${DB_NAME}"]
       interval: 10s
       timeout: 5s
       retries: 5
