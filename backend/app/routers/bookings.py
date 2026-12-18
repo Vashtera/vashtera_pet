@@ -1,7 +1,7 @@
 from auth import CurrentUser
 from database import get_db
 from fastapi import APIRouter, Depends, status
-from schemas.bookings_scheme import BookingCreate, BookingResponse
+from schemas.bookings_scheme import BookingCreate
 from services.bookings_service import BookingService
 
 router = APIRouter()
@@ -19,7 +19,7 @@ def get_booking_service(session=Depends(get_db)):
     return BookingService(session)
 
 
-@router.post("", status_code=status.HTTP_201_CREATED)
+@router.post("/{booking_id}", status_code=status.HTTP_201_CREATED)
 async def create_booking(
     renter: CurrentUser,
     booking: BookingCreate,
