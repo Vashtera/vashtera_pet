@@ -72,5 +72,5 @@ class PremiseFeature(Base):
     floor: Mapped[int | None] = mapped_column(nullable=True, default=1)
     rooms: Mapped[int | None] = mapped_column(nullable=True)
     area: Mapped[float] = mapped_column(DECIMAL(10, 2), nullable=False)
-    price: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=Decimal("0"))
+    price: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=Decimal(0))
     premise: Mapped["Premise"] = relationship(back_populates="feature")

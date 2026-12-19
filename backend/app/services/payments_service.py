@@ -1,7 +1,6 @@
 import logging
 from decimal import ROUND_HALF_UP, Decimal
 
-from fastapi import HTTPException, status
 from repositories.payments_repo import PaymentRepo
 from sqlalchemy.dialects.postgresql import Range
 from sqlalchemy.ext.asyncio import AsyncSession

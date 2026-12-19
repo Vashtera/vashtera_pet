@@ -1,5 +1,5 @@
 import logging
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 
 from core.config import settings
@@ -162,7 +162,7 @@ class BookingService:
             # If an error occurs in the previous balance deduction function,
             # the released_payment creation function will not be called, and the transaction will be rolled back using `rollback()`.
 
-            expires_at = datetime.now(timezone.utc) + timedelta(
+            expires_at = datetime.now(UTC) + timedelta(
                 minutes=settings.booking_hold_minutes
             )
 

@@ -1,5 +1,5 @@
 import logging
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from zoneinfo import ZoneInfo
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
@@ -46,7 +46,7 @@ async def process_finished_bookings() -> None:
 
 
 async def expire_pending_booking() -> None:
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
 
     async with AsyncSessionFactory() as session:
         ids = await BookingRepo(session).get_pending_booking_ids_for_expire(now)

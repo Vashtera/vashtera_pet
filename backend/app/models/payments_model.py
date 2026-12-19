@@ -34,7 +34,7 @@ class Payment(Base):
     total: Mapped[Decimal] = mapped_column(
         Numeric(12, 2),
         CheckConstraint("total >= 0", name="check_total"),
-        default=Decimal("0"),
+        default=Decimal(0),
     )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),

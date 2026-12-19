@@ -172,7 +172,7 @@ async def test_create_double_bookings(concurrent_client: AsyncClient, db_session
     assert payments == 1
 
     balances = [await _balance(db_session, user_id) for user_id in range(2, 7)]
-    assert sorted(balances) == [Decimal("30000")] + [Decimal("50000")] * 4
+    assert sorted(balances) == [Decimal(30000)] + [Decimal(50000)] * 4
 
 
 @pytest.mark.anyio
@@ -185,7 +185,7 @@ async def test_cancel_before_arrival_refunds_renter(client, db_session):
         client, ctx, today + timedelta(days=1), today + timedelta(days=3)
     )
     assert resp.status_code == 201, resp.text
-    assert await _balance(db_session, ctx.renter_id) == Decimal("30000")  # 2 nights
+    assert await _balance(db_session, ctx.renter_id) == Decimal(30000)  # 2 nights
 
     booking_id = await db_session.scalar(select(Booking.id))
     cancel = await client.post(
@@ -193,8 +193,8 @@ async def test_cancel_before_arrival_refunds_renter(client, db_session):
     )
     assert cancel.status_code == 200, cancel.text
 
-    assert await _balance(db_session, ctx.renter_id) == Decimal("50000")
-    assert await _balance(db_session, ctx.landlord_id) == Decimal("0")
+    assert await _balance(db_session, ctx.renter_id) == Decimal(50000)
+    assert await _balance(db_session, ctx.landlord_id) == Decimal(0)
     assert await db_session.scalar(select(Payment.status)) == "refunded"
     assert await db_session.scalar(select(Booking.status)) == "cancelled"
 
@@ -214,8 +214,8 @@ async def test_cancel_on_arrival_day_pays_landlord(client, db_session):
     )
     assert cancel.status_code == 200, cancel.text
 
-    assert await _balance(db_session, ctx.renter_id) == Decimal("30000")  # no refund
-    assert await _balance(db_session, ctx.landlord_id) == Decimal("19000")  # 20000 - 5%
+    assert await _balance(db_session, ctx.renter_id) == Decimal(30000)  # no refund
+    assert await _balance(db_session, ctx.landlord_id) == Decimal(19000)  # 20000 - 5%
     assert await db_session.scalar(select(Payment.status)) == "released"
     assert await db_session.scalar(select(Booking.status)) == "cancelled"
 
@@ -235,7 +235,7 @@ async def test_second_cancel_does_not_refund_twice(client, db_session):
     second = await client.post(url, headers=ctx.renter_headers)
     assert second.status_code >= 400  # tighten to 409 once you return it
 
-    assert await _balance(db_session, ctx.renter_id) == Decimal("50000")  # not 70000
+    assert await _balance(db_session, ctx.renter_id) == Decimal(50000)  # not 70000
 
 
 @pytest.mark.anyio
@@ -250,7 +250,7 @@ async def test_insufficient_funds_leaves_everything_unchanged(client, db_session
     assert resp.status_code >= 400
     assert resp.status_code != 201
 
-    assert await _balance(db_session, ctx.renter_id) == Decimal("1000")
+    assert await _balance(db_session, ctx.renter_id) == Decimal(1000)
     assert await db_session.scalar(select(func.count()).select_from(Booking)) == 0
     assert await db_session.scalar(select(func.count()).select_from(Payment)) == 0
 
@@ -312,8 +312,8 @@ async def test_complete_booking_pays_landlord_minus_commission(client, db_sessio
 
     await service.complete_booking_and_payment(booking_id)
 
-    assert await _balance(db_session, ctx.landlord_id) == Decimal("19000")  # 20000 - 5%
-    assert await _balance(db_session, ctx.renter_id) == Decimal("30000")  # unchanged
+    assert await _balance(db_session, ctx.landlord_id) == Decimal(19000)  # 20000 - 5%
+    assert await _balance(db_session, ctx.renter_id) == Decimal(30000)  # unchanged
     assert await db_session.scalar(select(Payment.status)) == "released"
     assert await db_session.scalar(select(Booking.status)) == "completed"
 
@@ -331,7 +331,7 @@ async def test_complete_booking_twice_does_not_pay_twice(client, db_session):
     except HTTPException:
         pass  # a rejected repeat is fine; paying twice is not
 
-    assert await _balance(db_session, ctx.landlord_id) == Decimal("19000")  # not 38000
+    assert await _balance(db_session, ctx.landlord_id) == Decimal(19000)  # not 38000
 
 
 @pytest.mark.anyio
@@ -345,7 +345,7 @@ async def test_repeated_booking_request_charges_once(client, db_session):
 
     assert first.status_code == 201, first.text
     assert second.status_code == 409, second.text
-    assert await _balance(db_session, ctx.renter_id) == Decimal("30000")
+    assert await _balance(db_session, ctx.renter_id) == Decimal(30000)
     assert await db_session.scalar(select(func.count()).select_from(Payment)) == 1
 
 
@@ -415,7 +415,7 @@ async def test_cancelled_booking_frees_the_dates(client, db_session):
     again = await _book(client, ctx, d, d + timedelta(days=2))
     assert again.status_code == 201, again.text
     # Refunded once, paid once more: 50000 - 20000 = 30000.
-    assert await _balance(db_session, ctx.renter_id) == Decimal("30000")
+    assert await _balance(db_session, ctx.renter_id) == Decimal(30000)
 
 
 @pytest.mark.anyio
@@ -426,7 +426,7 @@ async def test_checkout_equal_to_checkin_is_rejected(client, db_session):
     resp = await _book(client, ctx, d, d)
 
     assert resp.status_code == 400, resp.text
-    assert await _balance(db_session, ctx.renter_id) == Decimal("50000")
+    assert await _balance(db_session, ctx.renter_id) == Decimal(50000)
 
 
 @pytest.mark.anyio
@@ -439,7 +439,7 @@ async def test_checkin_in_the_past_is_rejected(client, db_session):
     )
 
     assert resp.status_code == 400, resp.text
-    assert await _balance(db_session, ctx.renter_id) == Decimal("50000")
+    assert await _balance(db_session, ctx.renter_id) == Decimal(50000)
 
 
 @pytest.mark.anyio
@@ -450,4 +450,4 @@ async def test_checkout_before_checkin_is_rejected(client, db_session):
     resp = await _book(client, ctx, d + timedelta(days=3), d)
 
     assert resp.status_code == 400, resp.text
-    assert await _balance(db_session, ctx.renter_id) == Decimal("50000")
+    assert await _balance(db_session, ctx.renter_id) == Decimal(50000)

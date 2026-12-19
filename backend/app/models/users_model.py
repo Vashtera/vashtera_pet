@@ -24,7 +24,7 @@ class User(Base):
         back_populates="user",
         cascade="all, delete-orphan",
     )
-    balance: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=Decimal("0"))
+    balance: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=Decimal(0))
     role: Mapped[str] = mapped_column(String, default="user")
     user_premises: Mapped[list["Premise"]] = relationship(
         back_populates="landlord",
