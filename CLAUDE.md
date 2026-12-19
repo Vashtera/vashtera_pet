@@ -1,5 +1,18 @@
 # CLAUDE.md
 
+# Rules for every session
+- Talk to me in English only.
+- NEVER open, read, print, create, copy or commit any .env file or secret. Never create .env.example. Variable NAMES only, from backend/app/core/config.py.
+- No hardcoded credentials, tokens or secrets anywhere.
+- No git commit/push/branch operations. I do that myself.
+- No destructive actions (rm -rf outside your own build artifacts, docker system prune, DROP ... CASCADE, volume deletion) without asking.
+- Do not change money logic, the exclusion constraint, auth/roles logic, or existing test assertions without my OK. Roles/permissions are written by me; do not implement them.
+- Small diffs, no drive-by refactors. Ask instead of guessing.
+- English docstrings/comments. TypeScript strict.
+- Backend tests, ruff and CI must stay green; report real results.
+- Token discipline: pipe command output through head/tail/grep, never cat large files or dump the OpenAPI schema (extract needed paths with jq), don't re-read files already in context, keep messages short.
+- Read AGENT_BRIEF.md for project context and the current phase brief (PHASE2_BRIEF.md) for the task.
+
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
 ## Project
