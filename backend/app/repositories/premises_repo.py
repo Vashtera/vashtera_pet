@@ -1,15 +1,20 @@
 import logging
 from decimal import Decimal
+from uuid import UUID
 
+from models.bookings_model import Booking
 from models.premises_model import Premise, PremiseAddress, PremiseFeature
 from models.users_model import User
+from repositories.bookings_repo import INACTIVE_STATUSES
 from schemas.premises_scheme import (
     AddressCreate,
     FeatureCreate,
     PremiseCreate,
+    PremiseSearch,
     PremiseUpdate,
 )
-from sqlalchemy import select
+from sqlalchemy import exists, func, select
+from sqlalchemy.dialects.postgresql import Range
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -20,30 +25,12 @@ class PremiseRepo:
     def __init__(self, session: AsyncSession):
         self.session = session
 
-    async def get_all_premises(self) -> list[Premise]:
-        """
-        Get a list of all premises from the database
-
-        Args:
-            -
-
-        Returns:
-            A list of all premises
-        """
-        stmt = select(Premise).options(
-            selectinload(Premise.landlord),
-            selectinload(Premise.address),
-            selectinload(Premise.feature),
-        )
-        result = await self.session.execute(stmt)
-        return result.scalars().all()
-
-    async def get_premise_by_id(self, premise_id: int) -> Premise | None:
+    async def get_premise_by_id(self, premise_id: UUID) -> Premise | None:
         """
         Get premise by id
 
         Args:
-            premise_id: int, the ID of the premise we want to retrieve
+            premise_id: UUID, the ID of the premise we want to retrieve
 
         Returns:
             Return the premises model or None
@@ -60,28 +47,93 @@ class PremiseRepo:
         result = await self.session.execute(stmt)
         return result.scalars().first()
 
-    async def get_premises_by_city(self, premise_city: str) -> list[Premise]:
-        """
-        Get premise by city
+    async def search_premises(
+        self, filters: PremiseSearch
+    ) -> tuple[list[Premise], int]:
+        """Find premises matching the filters, with sorting and pagination.
+
+        Availability (``date_from``/``date_to``) uses NOT EXISTS: a premise is
+        kept only if no active booking overlaps the requested range. "Active"
+        is the same rule as in the exclusion constraint (pending and confirmed
+        bookings block dates).
 
         Args:
-            premise_city: str, the city where the premises are located
+            filters: Validated search parameters; ``None`` fields are ignored.
 
-        Return:
-            a list of premises
+        Returns:
+            The premises of the requested page, and the total number of
+            matches (for pagination).
         """
-        stmt = (
+        conditions = []
+        if filters.city:
+            conditions.append(
+                func.lower(PremiseAddress.city) == filters.city.strip().lower()
+            )
+        if filters.district:
+            conditions.append(
+                func.lower(PremiseAddress.district) == filters.district.strip().lower()
+            )
+        if filters.premise_type:
+            conditions.append(Premise.premise_type == filters.premise_type)
+        if filters.price_min is not None:
+            conditions.append(PremiseFeature.price >= filters.price_min)
+        if filters.price_max is not None:
+            conditions.append(PremiseFeature.price <= filters.price_max)
+        if filters.rooms_min is not None:
+            conditions.append(PremiseFeature.rooms >= filters.rooms_min)
+        if filters.area_min is not None:
+            conditions.append(PremiseFeature.area >= filters.area_min)
+        if filters.date_from and filters.date_to:
+            requested = Range(filters.date_from, filters.date_to, bounds="[)")
+            overlapping_booking = exists().where(
+                Booking.premise_id == Premise.id,
+                Booking.status.not_in(INACTIVE_STATUSES),
+                Booking.during.overlaps(requested),
+            )
+            conditions.append(~overlapping_booking)
+
+        base = (
             select(Premise)
             .join(Premise.address)
-            .where(PremiseAddress.city == premise_city)
-            .options(
-                selectinload(Premise.landlord),
+            .join(Premise.feature)
+            .where(*conditions)
+        )
+        total = await self.session.scalar(
+            select(func.count()).select_from(base.subquery())
+        )
+
+        sort_column = {
+            "price": PremiseFeature.price,
+            "views": Premise.views,
+            "created_at": Premise.created_at,
+        }[filters.sort]
+        order = sort_column.asc() if filters.order == "asc" else sort_column.desc()
+        stmt = (
+            base.options(
                 selectinload(Premise.address),
                 selectinload(Premise.feature),
             )
+            # Premise.id as a tie-breaker keeps pages stable when sort values repeat.
+            .order_by(order, Premise.id)
+            .limit(filters.limit)
+            .offset(filters.offset)
         )
         result = await self.session.execute(stmt)
-        return result.scalars().all()
+        return list(result.scalars().all()), total
+
+    async def list_by_landlord(self, landlord_id: UUID) -> list[Premise]:
+        """Return all premises owned by a landlord, newest first."""
+        stmt = (
+            select(Premise)
+            .where(Premise.landlord_id == landlord_id)
+            .options(
+                selectinload(Premise.address),
+                selectinload(Premise.feature),
+            )
+            .order_by(Premise.created_at.desc())
+        )
+        result = await self.session.execute(stmt)
+        return list(result.scalars().all())
 
     async def create_premise(
         self,
@@ -124,28 +176,33 @@ class PremiseRepo:
             await self.session.rollback()
             raise
 
-    async def delete_premise_by_id(self, premise_id: int) -> None:
+    async def delete_premise_by_id(self, premise_id: UUID) -> None:
         """
         Delete premise by id
 
         Args:
-            premise_id: int, the ID of the premise we want to retrieve for delete only
+            premise_id: UUID, the ID of the premise we want to retrieve for delete only
 
         Returns:
             None
         """
         premise = await self.get_premise_by_id(premise_id)
-        await self.session.delete(premise)
-        await self.session.commit()
+        try:
+            await self.session.delete(premise)
+            await self.session.commit()
+        except Exception:
+            # For example a foreign key violation: a booking still points here.
+            await self.session.rollback()
+            raise
 
     async def update_premise_by_id(
-        self, premise_id: int, premise_data: PremiseUpdate
+        self, premise_id: UUID, premise_data: PremiseUpdate
     ) -> Premise:
         """
         Update a premise by premise_id using the provided data
 
         Args:
-            premise_id: int, the ID of the premise we want to update
+            premise_id: UUID, the ID of the premise we want to update
             premise_data: schema containing an optional `description`, `contact_number` and `premise_type` with literal list of types
 
         Returns:
@@ -167,12 +224,12 @@ class PremiseRepo:
         await self.session.refresh(premise, attribute_names=["landlord"])
         return premise
 
-    async def get_premises_landlord(self, premise_id: int) -> User | None:
+    async def get_premises_landlord(self, premise_id: UUID) -> User | None:
         """
         Get the landlord of a premise by premise_id
 
         Args:
-            premise_id: int, the ID of the premise we want to retrieve
+            premise_id: UUID, the ID of the premise we want to retrieve
 
         Returns:
             User or `None`
@@ -186,7 +243,7 @@ class PremiseRepo:
         landlord = premise.landlord if premise else None
         return landlord
 
-    async def get_premise_price_by_premise_id(self, premise_id: int) -> Decimal:
+    async def get_premise_price_by_premise_id(self, premise_id: UUID) -> Decimal:
         stmt = (
             select(PremiseFeature.price)
             .join(PremiseFeature.premise)

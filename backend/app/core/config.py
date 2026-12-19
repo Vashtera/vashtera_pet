@@ -22,7 +22,19 @@ class Settings(BaseSettings):
     algorithm: str = "HS256"
     access_token_expire_minutes: int = 30
 
+    # How long a pending booking (hold) blocks the dates before it expires.
     booking_hold_minutes: int = 15
+    # How many unexpired holds one renter may have at the same time.
+    max_active_holds: int = 2
+    # Extra protection (Redis): booking requests per user per minute.
+    booking_rate_limit_per_minute: int = 10
+
+    # Tests and one-off commands (for example migrations) turn the scheduler off.
+    scheduler_enabled: bool = True
+
+    # Send the auth cookie only over HTTPS. Must be true in production;
+    # false for local development over plain http.
+    cookie_secure: bool = False
 
 
 settings = Settings()  # type: ignore[call-arg] # Loaded from .env

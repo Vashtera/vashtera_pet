@@ -1,4 +1,8 @@
-from httpx import AsyncClient
+import itertools
+from datetime import date
+from decimal import Decimal
+
+from httpx import AsyncClient, Response
 
 
 async def create_test_user(
@@ -17,8 +21,7 @@ async def create_test_user(
             "contact_number": contact_number,
         },
     )
-    # TODO change status_code to 201
-    assert response.status_code == 200, f"Failed to create user: {response.text}"
+    assert response.status_code == 201, f"Failed to create user: {response.text}"
     return response.json()
 
 
@@ -40,3 +43,92 @@ async def login_user(
 
 def auth_header(token: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {token}"}
+
+
+_phone_numbers = itertools.count(1)
+
+
+def premise_payload(
+    city: str = "Aktobe",
+    district: str = "Center",
+    premise_type: str = "apartments",
+    price: int = 10000,
+    rooms: int = 2,
+    area: float = 45.5,
+) -> dict:
+    """Request body for POST /api/premises/new."""
+    return {
+        "premise_data": {
+            "premise_type": premise_type,
+            "description": "Test premise",
+            "contact_number": "87770001122",
+        },
+        "address": {
+            "street": "Test street",
+            "city": city,
+            "district": district,
+            "house_number": 1,
+        },
+        "features": {"floor": 3, "area": area, "rooms": rooms, "price": price},
+    }
+
+
+async def register_and_login(client: AsyncClient, name: str) -> dict[str, str]:
+    """Register ``name`` (email ``name@mail.com``) and return its auth headers.
+
+    The cookie that sign-in sets is cleared, so every request in the tests
+    is authenticated only by the headers it passes explicitly.
+    """
+    email = f"{name}@mail.com"
+    await create_test_user(
+        client,
+        username=name,
+        email=email,
+        contact_number=f"8777{next(_phone_numbers):07d}",
+    )
+    token = await login_user(client, email=email)
+    client.cookies.clear()
+    return auth_header(token)
+
+
+async def create_premise(client: AsyncClient, headers: dict, **kwargs) -> str:
+    """Create a premise (see ``premise_payload`` for options) and return its id."""
+    resp = await client.post(
+        "/api/premises/new", json=premise_payload(**kwargs), headers=headers
+    )
+    assert resp.status_code == 201, resp.text
+    return resp.json()["id"]
+
+
+async def top_up(client: AsyncClient, headers: dict, amount: int) -> None:
+    """Add ``amount`` to the user's balance through the API."""
+    resp = await client.post(
+        "/api/users/me/top-up", json={"sum": amount}, headers=headers
+    )
+    assert resp.status_code == 200, resp.text
+
+
+async def get_balance(client: AsyncClient, headers: dict) -> Decimal:
+    """Return the user's current balance from GET /api/users/me."""
+    resp = await client.get("/api/users/me", headers=headers)
+    assert resp.status_code == 200, resp.text
+    return Decimal(resp.json()["balance"])
+
+
+async def hold(
+    client: AsyncClient,
+    headers: dict,
+    premise_id: str,
+    date_from: date,
+    date_to: date,
+) -> Response:
+    """POST /api/bookings: create a hold for the given dates."""
+    return await client.post(
+        "/api/bookings",
+        json={
+            "premise_id": premise_id,
+            "date_from": date_from.isoformat(),
+            "date_to": date_to.isoformat(),
+        },
+        headers=headers,
+    )

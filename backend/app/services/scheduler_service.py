@@ -1,5 +1,5 @@
 import logging
-from datetime import UTC, datetime
+from datetime import datetime
 from zoneinfo import ZoneInfo
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
@@ -46,16 +46,17 @@ async def process_finished_bookings() -> None:
 
 
 async def expire_pending_booking() -> None:
-    now = datetime.now(UTC)
+    """Mark every pending hold whose time is over as ``expired``.
 
+    Runs as a background job. One conditional UPDATE does the work
+    (``status = 'pending' AND expires_at <= now()``), so running it twice is
+    harmless: the second run changes nothing. The booking endpoints never
+    wait for this job: they check ``expires_at`` themselves.
+    """
     async with AsyncSessionFactory() as session:
-        ids = await BookingRepo(session).get_pending_booking_ids_for_expire(now)
-
-    logger.info("Found %d pending bookings for expire", len(ids))
-
-    for booking_id in ids:
-        async with AsyncSessionFactory() as session:
-            await BookingRepo(session).update_status_to_expired(booking_id)
+        expired = await BookingService(session).expire_stale_holds()
+    if expired:
+        logger.info("Expired %d pending bookings", expired)
 
 
 # In-process scheduler. Coroutine jobs run in the event loop of the app.

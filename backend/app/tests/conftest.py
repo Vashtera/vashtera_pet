@@ -16,7 +16,12 @@ ADMIN_URL = _url.set(database="postgres")
 
 os.environ["DATABASE_URL"] = TEST_URL
 os.environ["SECRET_KEY"] = "test-secret-key-for-testing-only"
+os.environ["SCHEDULER_ENABLED"] = "false"
+from urllib.parse import urlparse
+
 import pytest
+from cache.redis import RedisCacheBackend, get_cache
+from core.config import settings
 from database import Base, get_db
 from httpx import ASGITransport, AsyncClient
 from main import app
@@ -107,3 +112,20 @@ async def clean_database(db_session):
     tables = ", ".join(f'"{t.name}"' for t in Base.metadata.sorted_tables)
     await db_session.execute(text(f"TRUNCATE TABLE {tables} RESTART IDENTITY CASCADE"))
     await db_session.commit()
+
+
+# Tests use a separate Redis database (index 15 of the configured server,
+# or TEST_REDIS_URL if set) and empty it after every test.
+TEST_REDIS_URL = os.environ.get("TEST_REDIS_URL") or (
+    urlparse(settings.redis_url)._replace(path="/15").geturl()
+)
+
+
+@pytest.fixture(autouse=True)
+async def test_cache():
+    """Point the app at the test Redis database and empty it afterwards."""
+    cache = RedisCacheBackend(TEST_REDIS_URL)
+    app.dependency_overrides[get_cache] = lambda: cache
+    yield cache
+    await cache.redis.flushdb()
+    await cache.close()

@@ -1,9 +1,10 @@
 from datetime import date, datetime
+from decimal import Decimal
 from typing import Literal
+from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict
 from schemas.premises_scheme import ShortPremiseResponse
-from schemas.users_scheme import UserPublic
 
 
 class ORMBase(BaseModel):
@@ -11,22 +12,32 @@ class ORMBase(BaseModel):
 
 
 class BookingCreate(ORMBase):
-    premise_id: int
+    """Request body for creating a booking (a 15-minute hold).
+
+    The price is not part of the request: the backend calculates it.
+    """
+
+    premise_id: UUID
     date_from: date
     date_to: date
 
 
-class BookingResponse(ORMBase):
-    id: int
+class BookingResponse(BaseModel):
+    """A booking as returned by the API.
+
+    ``seconds_left`` is calculated with the database clock, so the frontend
+    countdown does not depend on the browser's clock. It is 0 for bookings
+    that are not pending.
+    """
+
+    id: UUID
     premise: ShortPremiseResponse
-    landlord: UserPublic
+    renter_id: UUID
     date_from: date
     date_to: date
-    status: Literal["pending", "approve", "reject"]
-    payment: str
+    status: Literal["pending", "confirmed", "completed", "cancelled", "expired"]
+    total_price: Decimal
+    payment_id: UUID | None
+    expires_at: datetime
+    seconds_left: int
     created_at: datetime
-
-
-class BookingUpdate(ORMBase):
-    date_from: datetime | None
-    date_to: datetime | None

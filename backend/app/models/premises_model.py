@@ -1,3 +1,4 @@
+import uuid
 from datetime import UTC, datetime
 from decimal import Decimal
 
@@ -9,9 +10,9 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 class Premise(Base):
     __tablename__ = "premises"
 
-    id: Mapped[int] = mapped_column(primary_key=True, unique=True, index=True)
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
 
-    landlord_id: Mapped[int] = mapped_column(
+    landlord_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("users.id"),
         nullable=False,
         index=True,
@@ -22,7 +23,7 @@ class Premise(Base):
         foreign_keys=[landlord_id],
     )
 
-    address_id: Mapped[int] = mapped_column(
+    address_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("premise_address.id"), index=True, nullable=False
     )
     address: Mapped["PremiseAddress"] = relationship(
@@ -36,7 +37,7 @@ class Premise(Base):
     views: Mapped[int] = mapped_column(default=0)
     description: Mapped[str | None] = mapped_column(TEXT)
 
-    feature_id: Mapped[int] = mapped_column(
+    feature_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("premise_feature.id"), index=True, nullable=False
     )
     feature: Mapped["PremiseFeature"] = relationship(
@@ -56,7 +57,7 @@ class Premise(Base):
 class PremiseAddress(Base):
     __tablename__ = "premise_address"
 
-    id: Mapped[int] = mapped_column(primary_key=True, unique=True, index=True)
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     city: Mapped[str] = mapped_column(String(128), nullable=False)
     district: Mapped[str] = mapped_column(String(128), nullable=False)
     street: Mapped[str] = mapped_column(String(128), nullable=False)
@@ -67,7 +68,7 @@ class PremiseAddress(Base):
 class PremiseFeature(Base):
     __tablename__ = "premise_feature"
 
-    id: Mapped[int] = mapped_column(primary_key=True, unique=True, index=True)
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     image: Mapped[str | None] = mapped_column(nullable=True)
     floor: Mapped[int | None] = mapped_column(nullable=True, default=1)
     rooms: Mapped[int | None] = mapped_column(nullable=True)

@@ -1,0 +1,33 @@
+import { Route, Routes } from "react-router";
+
+import { Layout } from "./components/Layout";
+import { RequireAuth } from "./components/RequireAuth";
+import { en } from "./i18n/en";
+import { BookingPage } from "./pages/BookingPage";
+import { BookingStartPage } from "./pages/BookingStartPage";
+import { HomePage } from "./pages/HomePage";
+import { LandlordPage } from "./pages/LandlordPage";
+import { MyBookingsPage } from "./pages/MyBookingsPage";
+import { PremisePage } from "./pages/PremisePage";
+import { SignInPage, SignUpPage } from "./pages/AuthPages";
+import { TopUpPage } from "./pages/TopUpPage";
+
+export function App() {
+  const guard = (page: React.ReactNode) => <RequireAuth>{page}</RequireAuth>;
+  return (
+    <Routes>
+      <Route element={<Layout />}>
+        <Route index element={<HomePage />} />
+        <Route path="premises/:id" element={<PremisePage />} />
+        <Route path="sign-in" element={<SignInPage />} />
+        <Route path="sign-up" element={<SignUpPage />} />
+        <Route path="book" element={guard(<BookingStartPage />)} />
+        <Route path="bookings/:id" element={guard(<BookingPage />)} />
+        <Route path="my/bookings" element={guard(<MyBookingsPage />)} />
+        <Route path="landlord" element={guard(<LandlordPage />)} />
+        <Route path="top-up" element={guard(<TopUpPage />)} />
+        <Route path="*" element={<p>{en.notFound}</p>} />
+      </Route>
+    </Routes>
+  );
+}

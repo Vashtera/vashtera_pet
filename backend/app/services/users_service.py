@@ -1,5 +1,6 @@
 import logging
 from typing import Annotated
+from uuid import UUID
 
 from core.security import verify_password
 from fastapi import Depends, HTTPException, status
@@ -71,7 +72,7 @@ class UserService:
         return user
 
     async def top_up_balance(
-        self, user_id: int, top_up_amount: UserTopUpBalance
+        self, user_id: UUID, top_up_amount: UserTopUpBalance
     ) -> None:
         """
         User top-up balance function.

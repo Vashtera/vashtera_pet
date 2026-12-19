@@ -8,7 +8,6 @@ engine = create_async_engine(
     max_overflow=10,  # burst connections
     pool_recycle=1800,  # Close and replace connections older than 30 minutes
     pool_pre_ping=True,  # issue SELECT 1 before handing out stale connections
-    echo=True,  # TODO TEMPORARY TRUE
 )
 
 AsyncSessionFactory = async_sessionmaker(

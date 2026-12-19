@@ -1,4 +1,5 @@
 from decimal import Decimal
+from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
@@ -9,7 +10,7 @@ class UserBase(BaseModel):
 
 
 class UserCreate(UserBase):
-    contact_number: str
+    contact_number: str = Field(min_length=1, max_length=12)
     password: str = Field(min_length=8)
 
 
@@ -18,7 +19,7 @@ class UserUpdate(UserBase):
 
 
 class UserPrivate(UserBase):
-    id: int
+    id: UUID
     image_file: str | None
     image_path: str
     balance: Decimal
@@ -27,7 +28,7 @@ class UserPrivate(UserBase):
 
 
 class UserPublic(BaseModel):
-    id: int
+    id: UUID
     username: str
     image_file: str | None
     image_path: str

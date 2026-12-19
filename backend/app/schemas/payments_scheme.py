@@ -1,4 +1,5 @@
 from decimal import Decimal
+from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict
 from schemas.premises_scheme import PremiseResponse
@@ -6,7 +7,7 @@ from schemas.users_scheme import UserPrivate, UserPublic
 
 
 class PaymentBase(BaseModel):
-    id: int
+    id: UUID
     from_user: UserPublic
     to_landlord: UserPrivate
     for_premise: PremiseResponse
@@ -14,9 +15,9 @@ class PaymentBase(BaseModel):
 
 
 class PaymentCreate(BaseModel):
-    from_user_id: int
-    to_landlord_id: int
-    for_premise_id: int
+    from_user_id: UUID
+    to_landlord_id: UUID
+    for_premise_id: UUID
     total: Decimal
 
     model_config = ConfigDict(
