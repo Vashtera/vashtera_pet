@@ -19,7 +19,7 @@ def get_booking_service(session=Depends(get_db)):
     return BookingService(session)
 
 
-@router.post("/{booking_id}", status_code=status.HTTP_201_CREATED)
+@router.post("", status_code=status.HTTP_201_CREATED)
 async def create_booking(
     renter: CurrentUser,
     booking: BookingCreate,
