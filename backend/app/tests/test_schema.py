@@ -39,7 +39,9 @@ async def _make_booking_parents(db: AsyncSession) -> tuple[Premise, User, Paymen
     renter = User(username="renter", email="r@mail.com", password_hash="x")
     premise = Premise(
         landlord=landlord,
-        address=PremiseAddress(city="Aktobe", district="D", street="S", house_number="1"),
+        address=PremiseAddress(
+            city="Aktobe", district="D", street="S", house_number="1"
+        ),
         feature=PremiseFeature(area=Decimal(40), price=Decimal(10000)),
         contact_number="87770001122",
         premise_type="apartments",
@@ -65,6 +67,7 @@ def _booking(premise: Premise, renter: User, payment: Payment, d: date) -> Booki
         payment_id=payment.id,
         during=Range(d, d + timedelta(days=2)),
         status="confirmed",
+        total_price=Decimal(20000),
         expires_at=datetime.now(UTC),
     )
 

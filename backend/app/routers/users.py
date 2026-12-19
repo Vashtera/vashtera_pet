@@ -1,12 +1,23 @@
 from datetime import timedelta
 from typing import Annotated
 
-from auth import CurrentUser, create_access_token
+from auth import (
+    CurrentUser,
+    clear_auth_cookie,
+    create_access_token,
+    set_auth_cookie,
+)
 from core.config import settings
 from database import get_db
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Response, status
 from fastapi.security import OAuth2PasswordRequestForm
+from routers.bookings import get_booking_service
+from routers.premises import get_premise_service
+from schemas.bookings_scheme import BookingResponse
+from schemas.premises_scheme import PremiseResponse, ShortPremiseResponse
 from schemas.users_scheme import Token, UserCreate, UserPrivate, UserTopUpBalance
+from services.bookings_service import BookingService
+from services.premises_service import PremiseService
 from services.users_service import UserService
 
 router = APIRouter()
@@ -29,7 +40,9 @@ def get_user_service(session=Depends(get_db)):
     return UserService(session)
 
 
-@router.post("/auth/sign-up", response_model=UserPrivate)
+@router.post(
+    "/auth/sign-up", response_model=UserPrivate, status_code=status.HTTP_201_CREATED
+)
 async def create_user(user: UserCreate, db: UserService = Depends(get_user_service)):
     """Register a new user account.
 
@@ -56,6 +69,7 @@ async def create_user(user: UserCreate, db: UserService = Depends(get_user_servi
 @router.post("/auth/sign-in", response_model=Token)
 async def login_for_access_token(
     form_data: Annotated[OAuth2PasswordRequestForm, Depends()],
+    response: Response,
     db: UserService = Depends(get_user_service),
 ):
     """Authenticate a user and issue a JWT access token.
@@ -92,7 +106,89 @@ async def login_for_access_token(
         data={"sub": str(user.id)},
         expires_delta=access_token_expires,
     )
+    # The browser frontend uses the httpOnly cookie; the token in the body
+    # is for Swagger UI and other API clients.
+    set_auth_cookie(response, access_token)
     return Token(access_token=access_token, token_type="bearer")
+
+
+@router.post("/auth/sign-out", status_code=status.HTTP_204_NO_CONTENT)
+async def sign_out(response: Response) -> None:
+    """Sign out the browser by deleting the auth cookie.
+
+    JWTs cannot be revoked on the server: a copied token stays valid until it
+    expires (``ACCESS_TOKEN_EXPIRE_MINUTES``). Deleting the cookie ends the
+    browser session.
+    """
+    clear_auth_cookie(response)
+
+
+@router.get("/me", response_model=UserPrivate, status_code=status.HTTP_200_OK)
+async def read_me(user: CurrentUser):
+    """Return the current user's profile, including the balance."""
+    return user
+
+
+@router.get(
+    "/me/bookings",
+    response_model=list[BookingResponse],
+    status_code=status.HTTP_200_OK,
+)
+async def my_bookings(
+    user: CurrentUser, db: BookingService = Depends(get_booking_service)
+):
+    """Return the bookings the current user made as a renter, newest first."""
+    return await db.list_renter_bookings(user.id)
+
+
+@router.get(
+    "/me/premises",
+    response_model=list[ShortPremiseResponse],
+    status_code=status.HTTP_200_OK,
+)
+async def my_premises(
+    user: CurrentUser, db: PremiseService = Depends(get_premise_service)
+):
+    """Return the premises the current user owns as a landlord, newest first."""
+    return await db.list_my_premises(user.id)
+
+
+@router.get(
+    "/me/premises/bookings",
+    response_model=list[BookingResponse],
+    status_code=status.HTTP_200_OK,
+)
+async def bookings_of_my_premises(
+    user: CurrentUser, db: BookingService = Depends(get_booking_service)
+):
+    """Return all bookings of the current user's premises, newest first."""
+    return await db.list_landlord_bookings(user.id)
+
+
+@router.get(
+    "/me/search-history", response_model=list[dict], status_code=status.HTTP_200_OK
+)
+async def my_search_history(
+    user: CurrentUser, db: PremiseService = Depends(get_premise_service)
+):
+    """Return the current user's last searches (filters), newest first.
+
+    Empty if Redis is unavailable.
+    """
+    return await db.get_search_history(user.id)
+
+
+@router.get(
+    "/me/viewed", response_model=list[PremiseResponse], status_code=status.HTTP_200_OK
+)
+async def my_viewed_premises(
+    user: CurrentUser, db: PremiseService = Depends(get_premise_service)
+):
+    """Return the premises the current user viewed last, newest first.
+
+    Empty if Redis is unavailable.
+    """
+    return await db.get_viewing_history(user.id)
 
 
 @router.post("/me/top-up", status_code=status.HTTP_200_OK)

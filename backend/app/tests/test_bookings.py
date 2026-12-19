@@ -90,7 +90,12 @@ async def _setup(
 
 
 async def _book(client: AsyncClient, ctx: Ctx, date_from: date, date_to: date):
-    return await client.post(
+    """Book and pay in one go: POST /api/bookings (hold), then /pay.
+
+    Returns the hold response (201) when both steps succeed, otherwise the
+    first failing response, so tests can assert on a single status code.
+    """
+    hold = await client.post(
         "/api/bookings",
         json={
             "premise_id": str(ctx.premise_id),
@@ -99,6 +104,14 @@ async def _book(client: AsyncClient, ctx: Ctx, date_from: date, date_to: date):
         },
         headers=ctx.renter_headers,
     )
+    if hold.status_code != 201:
+        return hold
+    pay = await client.post(
+        f"/api/bookings/{hold.json()['id']}/pay", headers=ctx.renter_headers
+    )
+    if pay.status_code != 200:
+        return pay
+    return hold
 
 
 async def _balance(db: AsyncSession, user_id: UUID) -> Decimal:
@@ -165,8 +178,15 @@ async def test_create_double_bookings(concurrent_client: AsyncClient, db_session
     statuses = sorted(r.status_code for r in responses)
     assert statuses == [201, 409, 409, 409, 409], [r.text for r in responses]
 
-    # Rollback check: the loser's request failed after the deduction and payment
-    # creation, so exactly one payment must exist and only one renter has paid.
+    # The race is decided at the hold; the single winner then pays.
+    winner_index = next(i for i, r in enumerate(responses) if r.status_code == 201)
+    pay = await concurrent_client.post(
+        f"/api/bookings/{responses[winner_index].json()['id']}/pay",
+        headers=renters[winner_index],
+    )
+    assert pay.status_code == 200, pay.text
+
+    # Exactly one payment must exist and only one renter has paid.
     payments = await db_session.scalar(select(func.count()).select_from(Payment))
     assert payments == 1
 
@@ -236,31 +256,34 @@ async def test_second_cancel_does_not_refund_twice(client, db_session):
     assert first.status_code == 200, first.text
 
     second = await client.post(url, headers=ctx.renter_headers)
-    assert second.status_code >= 400  # tighten to 409 once you return it
+    assert second.status_code == 409, second.text
 
     assert await _balance(db_session, ctx.renter_id) == Decimal(50000)  # not 70000
 
 
 @pytest.mark.anyio
 async def test_insufficient_funds_leaves_everything_unchanged(client, db_session):
-    """Not enough money: no booking, no payment, balance untouched."""
+    """Not enough money: pay fails, the hold stays pending, no payment, balance untouched."""
     ctx = await _setup(client, db_session, renter_balance="1000")
     today = date.today()
 
     resp = await _book(
         client, ctx, today + timedelta(days=1), today + timedelta(days=3)
     )
-    assert resp.status_code >= 400
-    assert resp.status_code != 201
+    assert resp.status_code == 400, resp.text
 
     assert await _balance(db_session, ctx.renter_id) == Decimal(1000)
-    assert await db_session.scalar(select(func.count()).select_from(Booking)) == 0
+    # The hold was created before the payment step, and the failed payment
+    # rolled back only itself: the booking stays pending (no money) so the
+    # renter can top up and pay before it expires.
+    assert await db_session.scalar(select(Booking.status)) == "pending"
+    assert await db_session.scalar(select(Booking.payment_id)) is None
     assert await db_session.scalar(select(func.count()).select_from(Payment)) == 0
 
 
 @pytest.mark.anyio
 async def test_cannot_cancel_someone_elses_booking(client, db_session):
-    """Another user gets 404 and nothing changes."""
+    """Another user gets 403 and nothing changes."""
     ctx = await _setup(client, db_session)
     today = date.today()
     await _book(client, ctx, today + timedelta(days=1), today + timedelta(days=3))
@@ -270,7 +293,7 @@ async def test_cannot_cancel_someone_elses_booking(client, db_session):
         client, "stranger", "stranger@mail.com", "87770001144"
     )
     resp = await client.post(f"/api/bookings/{booking_id}/cancel", headers=stranger)
-    assert resp.status_code == 404
+    assert resp.status_code == 403
 
     assert await db_session.scalar(select(Booking.status)) == "confirmed"
     assert await db_session.scalar(select(Payment.status)) == "frozen"

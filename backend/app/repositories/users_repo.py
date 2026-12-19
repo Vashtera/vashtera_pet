@@ -118,3 +118,14 @@ class UserRepo:
         )
         await self.session.execute(stmt)
         await self.session.flush()
+
+    async def lock_user(self, user_id: UUID) -> None:
+        """Lock the user's row until the end of the current transaction.
+
+        ``SELECT ... FOR UPDATE`` makes concurrent requests of the same user
+        wait for each other (used so "count active holds, then insert a new
+        one" cannot be raced past the limit). Other users are not blocked.
+        """
+        await self.session.execute(
+            select(User.id).where(User.id == user_id).with_for_update()
+        )

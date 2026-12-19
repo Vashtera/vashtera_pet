@@ -1,46 +1,61 @@
+from typing import Annotated
 from uuid import UUID
 
 from auth import CurrentUser, OptionalCurrentUser
+from cache.redis import RedisCacheBackend, get_cache
 from database import get_db
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Query, status
 from schemas.premises_scheme import (
     AddressCreate,
     FeatureCreate,
     PremiseCreate,
+    PremisePage,
     PremiseResponse,
+    PremiseSearch,
     PremiseUpdate,
-    ShortPremiseResponse,
 )
 from services.premises_service import PremiseService
 
 router = APIRouter()
 
 
-def get_premise_service(session=Depends(get_db)):
+def get_premise_service(
+    session=Depends(get_db),
+    cache: RedisCacheBackend = Depends(get_cache),
+):
     """Provides a `PremiseService` instance as a FastAPI dependency.
 
     Args:
         session: Database session injected via the `get_db` dependency.
+        cache: Shared Redis backend injected via the `get_cache` dependency.
 
     Returns:
-        PremiseService: Service wrapping the given database session.
+        PremiseService: Service wrapping the given database session and cache.
     """
-    return PremiseService(session)
+    return PremiseService(session, cache)
 
 
-@router.get(
-    "", response_model=list[ShortPremiseResponse], status_code=status.HTTP_200_OK
-)
-async def get_all_premises(db: PremiseService = Depends(get_premise_service)):
-    """Returns all premises.
+@router.get("", response_model=PremisePage, status_code=status.HTTP_200_OK)
+async def search_premises(
+    filters: Annotated[PremiseSearch, Query()],
+    current_user: OptionalCurrentUser,
+    db: PremiseService = Depends(get_premise_service),
+):
+    """Searches premises with optional filters, sorting and pagination.
+
+    Without any filter it lists all premises. For logged-in users the search
+    is saved in their search history.
 
     Args:
+        filters (PremiseSearch): Filters, sorting and pagination (query string).
+        current_user (OptionalCurrentUser): The user, or None for guests.
         db (PremiseService): Premise service injected via dependency.
 
     Returns:
-        list[ShortPremiseResponse]: Short representations of all premises.
+        PremisePage: The requested page of premises and the total count.
     """
-    return await db.get_all_premises()
+    user_id = current_user.id if current_user else None
+    return await db.search_premises(filters, user_id)
 
 
 @router.get(
@@ -53,35 +68,18 @@ async def get_premise_by_id(
 ):
     """Returns a single premise by its identifier.
 
+    Guests can view premises too; only logged-in users get a viewing history.
+
     Args:
         premise_id (UUID): Unique identifier of the premise (path parameter).
+        current_user (OptionalCurrentUser): The user, or None for guests.
         db (PremiseService): Premise service injected via dependency.
 
     Returns:
         PremiseResponse: Detailed information about the premise.
     """
-    return await db.get_premise_by_id(premise_id, current_user.id)
-
-
-@router.get(
-    "/city/{premise_city}",
-    response_model=list[ShortPremiseResponse],
-    status_code=status.HTTP_200_OK,
-)
-async def get_premises_by_city(
-    premise_city: str, db: PremiseService = Depends(get_premise_service)
-):
-    """Returns all premises located in the given city.
-
-    Args:
-        premise_city (str): Name of the city to search in (path parameter).
-        db (PremiseService): Premise service injected via dependency.
-
-    Returns:
-        list[ShortPremiseResponse]: Short representations of the premises
-            found in the city.
-    """
-    return await db.get_premises_by_city(premise_city)
+    user_id = current_user.id if current_user else None
+    return await db.get_premise_by_id(premise_id, user_id)
 
 
 @router.post(

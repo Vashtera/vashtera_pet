@@ -1,8 +1,11 @@
-from datetime import datetime
+from datetime import date, datetime
+from decimal import Decimal
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
+
+PremiseType = Literal["apartments", "house", "country_house", "commercial", "warehouse"]
 
 
 class ORMBase(BaseModel):
@@ -34,7 +37,8 @@ class FeatureResponse(ORMBase):
     floor: int | None
     area: float
     rooms: int
-    price: int
+    # Decimal, not int: an int would silently drop the cents of the price.
+    price: Decimal
 
 
 class FeatureCreate(FeatureResponse):
@@ -68,9 +72,7 @@ class SetPremiseInCache(PremiseResponse):
 
 
 class PremiseCreate(ORMBase):
-    premise_type: Literal[
-        "apartments", "house", "country_house", "commercial", "warehouse"
-    ]
+    premise_type: PremiseType
     description: str | None
     contact_number: str
 
@@ -78,7 +80,35 @@ class PremiseCreate(ORMBase):
 class PremiseUpdate(ORMBase):
     contact_number: str | None
     description: str | None
-    premise_type: (
-        Literal["apartments", "house", "country_house", "commercial", "warehouse"]
-        | None
-    )
+    premise_type: PremiseType | None
+
+
+class PremiseSearch(BaseModel):
+    """Query parameters of ``GET /api/premises``. Every filter is optional.
+
+    ``date_from`` and ``date_to`` must be given together: they keep only
+    premises that have no active booking overlapping ``[date_from, date_to)``.
+    """
+
+    city: str | None = None
+    district: str | None = None
+    premise_type: PremiseType | None = None
+    price_min: Decimal | None = Field(default=None, ge=0)
+    price_max: Decimal | None = Field(default=None, ge=0)
+    rooms_min: int | None = Field(default=None, ge=0)
+    area_min: Decimal | None = Field(default=None, ge=0)
+    date_from: date | None = None
+    date_to: date | None = None
+    sort: Literal["price", "views", "created_at"] = "created_at"
+    order: Literal["asc", "desc"] = "desc"
+    limit: int = Field(default=20, ge=1, le=50)
+    offset: int = Field(default=0, ge=0)
+
+
+class PremisePage(BaseModel):
+    """One page of search results plus the total number of matches."""
+
+    items: list[ShortPremiseResponse]
+    total: int
+    limit: int
+    offset: int

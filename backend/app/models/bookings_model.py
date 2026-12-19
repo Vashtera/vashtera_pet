@@ -1,10 +1,11 @@
 import uuid
 from datetime import UTC, datetime
+from decimal import Decimal
 
 from database import Base
-from sqlalchemy import DateTime, ForeignKey, String, text
+from sqlalchemy import DateTime, ForeignKey, Numeric, String, text
 from sqlalchemy.dialects.postgresql import DATERANGE, ExcludeConstraint, Range
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 
 class Booking(Base):
@@ -14,6 +15,7 @@ class Booking(Base):
     premise_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("premises.id"), index=True, nullable=False
     )
+    premise: Mapped["Premise"] = relationship()
     renter_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("users.id"), index=True, nullable=False
     )
@@ -23,10 +25,14 @@ class Booking(Base):
     expires_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False
     )
-    payment_id: Mapped[uuid.UUID] = mapped_column(
+    # Total for the whole stay (nights x price), calculated by the backend when
+    # the hold is created. Pay charges exactly this amount.
+    total_price: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+    # NULL while the booking is a pending hold; set when the renter pays.
+    payment_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("payments.id"),
         index=True,
-        nullable=False,
+        nullable=True,
     )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
