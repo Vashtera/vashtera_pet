@@ -11,17 +11,17 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name:
-        uses: 
+      - name: Checkup Repository
+        uses: actions/checkout@v4
+
+      - name: Prepare .env file 
+        run:
 
       - name:
-        uses:
+        :
 
       - name:
-        uses:
+        :
 
       - name:
-        uses:
-
-      - name:
-        uses:
+        :
