@@ -47,5 +47,5 @@ dev = [
 "**/__init__.py" = ["F401"]
 
 [tool.ruff]
-extend-exclude = ["alembic/versions"]
+extend-exclude = ["alembic/"]
 
