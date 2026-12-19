@@ -44,3 +44,8 @@ dev = [
 
 [tool.ruff.lint.per-file-ignores]
 "backend/app/**" = ["F821", "N999"]
+"**/__init__.py" = ["F401"]
+
+[tool.ruff]
+extend-exclude = ["alembic/versions"]
+
