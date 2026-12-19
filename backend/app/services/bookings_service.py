@@ -1,6 +1,7 @@
 import logging
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
+from uuid import UUID
 
 from core.config import settings
 from fastapi import HTTPException, status
@@ -74,7 +75,7 @@ class BookingService:
                 detail="The selected time range is conflicts with an existing bookings for this time",
             )
 
-    async def create_booking(self, renter_id: int, booking: BookingCreate):
+    async def create_booking(self, renter_id: UUID, booking: BookingCreate):
         """
         Function for creating a booking for a registered user.
 
@@ -225,7 +226,7 @@ class BookingService:
             )
             raise
 
-    async def complete_booking_and_payment(self, booking_id: int) -> None:
+    async def complete_booking_and_payment(self, booking_id: UUID) -> None:
         """Complete a finished booking and pay out the landlord.
 
         In one transaction: marks the booking as ``completed``, releases the
@@ -234,7 +235,7 @@ class BookingService:
         any error the whole transaction is rolled back.
 
         Args:
-            booking_id (int): ID of the booking to complete.
+            booking_id (UUID): ID of the booking to complete.
 
         Raises:
             HTTPException: 404 if the booking does not exist.
@@ -282,7 +283,7 @@ class BookingService:
             )
             raise
 
-    async def cancel_booking_and_payment(self, booking_id: int, renter_id: int) -> None:
+    async def cancel_booking_and_payment(self, booking_id: UUID, renter_id: UUID) -> None:
         """Cancel a confirmed booking and settle its frozen payment.
 
         The booking is always cancelled, so its dates become available again.

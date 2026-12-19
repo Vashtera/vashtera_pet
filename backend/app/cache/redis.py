@@ -1,4 +1,5 @@
 import json
+from uuid import UUID
 
 from redis.asyncio import Redis
 from schemas.premises_scheme import SetPremiseInCache
@@ -13,7 +14,7 @@ class RedisCacheBackend:
         return [json.loads(item) for item in raw_data]
 
     async def set_for_viewing_history(
-        self, user_id: int, value: SetPremiseInCache
+        self, user_id: UUID, value: SetPremiseInCache
     ) -> None:
         key = f"viewing:history:{user_id}"
 
@@ -23,11 +24,11 @@ class RedisCacheBackend:
         await self.redis.lpush(key, value.model_dump_json())
         await self.redis.ltrim(key, 0, 4)
 
-    async def get_viewing_history(self, user_id: int) -> list[dict]:
+    async def get_viewing_history(self, user_id: UUID) -> list[dict]:
         key = f"viewing:history:{user_id}"
         return await self._get_json_list(key)
 
-    async def set_for_searching_history(self, user_id: int, filters: dict) -> None:
+    async def set_for_searching_history(self, user_id: UUID, filters: dict) -> None:
         key = f"search:history:{user_id}"
         item = json.dumps(filters, sort_keys=True)
 
@@ -35,6 +36,6 @@ class RedisCacheBackend:
         await self.redis.lpush(key, item)
         await self.redis.ltrim(key, 0, 4)
 
-    async def get_searching_history(self, user_id: int) -> list[dict]:
+    async def get_searching_history(self, user_id: UUID) -> list[dict]:
         key = f"search:history:{user_id}"
         return await self._get_json_list(key)

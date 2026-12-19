@@ -1,4 +1,5 @@
 import logging
+from uuid import UUID
 
 from cache.redis import RedisCacheBackend
 from core.config import settings
@@ -24,7 +25,7 @@ class PremiseService:
     async def get_all_premises(self):
         return await self.session.get_all_premises()
 
-    async def get_premise_by_id(self, premise_id: int, user_id: int | None = None):
+    async def get_premise_by_id(self, premise_id: UUID, user_id: UUID | None = None):
         """Retrieves a premise by its identifier.
 
         Queries the database layer and returns the matching premise.
@@ -32,7 +33,7 @@ class PremiseService:
         exception with a 404 status.
 
         Args:
-            premise_id (int): Unique identifier of the premise.
+            premise_id (UUID): Unique identifier of the premise.
 
         Returns:
             The premise object found in the database.
@@ -85,7 +86,7 @@ class PremiseService:
         self,
         address: AddressCreate,
         features: FeatureCreate,
-        landlord_id: int,
+        landlord_id: UUID,
         premise_data: PremiseCreate,
     ):
         """Creates a new premise.
@@ -97,7 +98,7 @@ class PremiseService:
         Args:
             address (AddressCreate): Full address data of the premise.
             features (FeatureCreate): Features and amenities of the premise.
-            landlord_id (int): Identifier of the landlord who owns the premise.
+            landlord_id (UUID): Identifier of the landlord who owns the premise.
             premise_data (PremiseCreate): Data required to create the premise.
 
         Returns:
@@ -108,7 +109,7 @@ class PremiseService:
         )
         return premise
 
-    async def delete_premise(self, premise_id: int, user_id: int) -> None:
+    async def delete_premise(self, premise_id: UUID, user_id: UUID) -> None:
         """Deletes a premise owned by the given user.
 
         Verifies that the premise exists and that the requesting user is its
@@ -116,8 +117,8 @@ class PremiseService:
         message is used for both the missing and the not-owned cases.
 
         Args:
-            premise_id (int): Unique identifier of the premise to delete.
-            user_id (int): Identifier of the user requesting the deletion.
+            premise_id (UUID): Unique identifier of the premise to delete.
+            user_id (UUID): Identifier of the user requesting the deletion.
                 Must match the premise's `landlord_id`.
 
         Raises:
@@ -150,7 +151,7 @@ class PremiseService:
         await self.session.delete_premise_by_id(premise_id)
 
     async def update_premise_by_id(
-        self, premise_id: int, premise_data: PremiseUpdate, user_id: int
+        self, premise_id: UUID, premise_data: PremiseUpdate, user_id: UUID
     ):
         """Updates a premise owned by the given user.
 
@@ -160,9 +161,9 @@ class PremiseService:
         not-owned cases.
 
         Args:
-            premise_id (int): Unique identifier of the premise to update.
+            premise_id (UUID): Unique identifier of the premise to update.
             premise_data (PremiseUpdate): Fields to update on the premise.
-            user_id (int): Identifier of the user requesting the update.
+            user_id (UUID): Identifier of the user requesting the update.
                 Must match the premise's `landlord_id`.
 
         Returns:

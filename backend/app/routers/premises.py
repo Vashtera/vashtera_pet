@@ -1,3 +1,5 @@
+from uuid import UUID
+
 from auth import CurrentUser, OptionalCurrentUser
 from database import get_db
 from fastapi import APIRouter, Depends, status
@@ -45,14 +47,14 @@ async def get_all_premises(db: PremiseService = Depends(get_premise_service)):
     "/{premise_id}", response_model=PremiseResponse, status_code=status.HTTP_200_OK
 )
 async def get_premise_by_id(
-    premise_id: int,
+    premise_id: UUID,
     current_user: OptionalCurrentUser,
     db: PremiseService = Depends(get_premise_service),
 ):
     """Returns a single premise by its identifier.
 
     Args:
-        premise_id (int): Unique identifier of the premise (path parameter).
+        premise_id (UUID): Unique identifier of the premise (path parameter).
         db (PremiseService): Premise service injected via dependency.
 
     Returns:
@@ -111,14 +113,14 @@ async def create_premise(
 
 @router.delete("/{premise_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_premise(
-    premise_id: int,
+    premise_id: UUID,
     current_user: CurrentUser,
     db: PremiseService = Depends(get_premise_service),
 ):
     """Deletes a premise owned by the current user.
 
     Args:
-        premise_id (int): Unique identifier of the premise to delete
+        premise_id (UUID): Unique identifier of the premise to delete
             (path parameter).
         current_user (CurrentUser): Authenticated user; must be the landlord
             of the premise.
@@ -134,7 +136,7 @@ async def delete_premise(
     "/{premise_id}", response_model=PremiseResponse, status_code=status.HTTP_200_OK
 )
 async def update_premise(
-    premise_id: int,
+    premise_id: UUID,
     premise_data: PremiseUpdate,
     current_user: CurrentUser,
     db: PremiseService = Depends(get_premise_service),
@@ -142,7 +144,7 @@ async def update_premise(
     """Partially updates a premise owned by the current user.
 
     Args:
-        premise_id (int): Unique identifier of the premise to update (path parameter).
+        premise_id (UUID): Unique identifier of the premise to update (path parameter).
         premise_data (PremiseUpdate): Fields to update (request body).
         current_user (CurrentUser): Authenticated user; must be the landlord of the premise.
         db (PremiseService): Premise service injected via dependency.

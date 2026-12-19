@@ -1,5 +1,6 @@
 from datetime import datetime
 from typing import Literal
+from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict
 
@@ -23,7 +24,7 @@ class AddressCreate(FullAddressResponse):
 
 
 class LandlordResponse(ORMBase):
-    id: int
+    id: UUID
     username: str
     image_file: str | None = None
 
@@ -41,6 +42,7 @@ class FeatureCreate(FeatureResponse):
 
 
 class PremiseResponse(ORMBase):
+    id: UUID
     views: int
     contact_number: str
     created_at: datetime
@@ -53,7 +55,7 @@ class PremiseResponse(ORMBase):
 
 
 class ShortPremiseResponse(ORMBase):
-    id: int
+    id: UUID
     views: int
     created_at: datetime
     premise_type: str

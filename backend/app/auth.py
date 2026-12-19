@@ -1,5 +1,6 @@
 import hashlib
 import secrets
+import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
@@ -50,7 +51,7 @@ def create_access_token(data: dict, expires_delta: timedelta | None = None) -> s
 
 
 def verify_access_token(token: str) -> str | None:
-    """Verify a JWT access token and return the subject (user id) if valid."""
+    """Verify a JWT access token and return the subject (user UUID as a string) if valid."""
     try:
         payload = jwt.decode(
             token,
@@ -77,7 +78,7 @@ async def get_current_user(
         )
 
     try:
-        user_id_int = int(user_id)
+        user_uuid = uuid.UUID(user_id)
     except (TypeError, ValueError):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -86,7 +87,7 @@ async def get_current_user(
         )
 
     user_repo = UserRepo(db)
-    user = await user_repo.get_user_by_id(user_id_int)
+    user = await user_repo.get_user_by_id(user_uuid)
     if not user:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -109,11 +110,11 @@ async def get_current_user_optional(
         return None
 
     try:
-        user_id_int = int(user_id)
+        user_uuid = uuid.UUID(user_id)
     except (TypeError, ValueError):
         return None
 
-    return await UserRepo(db).get_user_by_id(user_id_int)
+    return await UserRepo(db).get_user_by_id(user_uuid)
 
 
 CurrentUser = Annotated[User, Depends(get_current_user)]

@@ -1,5 +1,6 @@
 import logging
 from decimal import Decimal
+from uuid import UUID
 
 from models.premises_model import Premise, PremiseAddress, PremiseFeature
 from models.users_model import User
@@ -38,12 +39,12 @@ class PremiseRepo:
         result = await self.session.execute(stmt)
         return result.scalars().all()
 
-    async def get_premise_by_id(self, premise_id: int) -> Premise | None:
+    async def get_premise_by_id(self, premise_id: UUID) -> Premise | None:
         """
         Get premise by id
 
         Args:
-            premise_id: int, the ID of the premise we want to retrieve
+            premise_id: UUID, the ID of the premise we want to retrieve
 
         Returns:
             Return the premises model or None
@@ -124,12 +125,12 @@ class PremiseRepo:
             await self.session.rollback()
             raise
 
-    async def delete_premise_by_id(self, premise_id: int) -> None:
+    async def delete_premise_by_id(self, premise_id: UUID) -> None:
         """
         Delete premise by id
 
         Args:
-            premise_id: int, the ID of the premise we want to retrieve for delete only
+            premise_id: UUID, the ID of the premise we want to retrieve for delete only
 
         Returns:
             None
@@ -139,13 +140,13 @@ class PremiseRepo:
         await self.session.commit()
 
     async def update_premise_by_id(
-        self, premise_id: int, premise_data: PremiseUpdate
+        self, premise_id: UUID, premise_data: PremiseUpdate
     ) -> Premise:
         """
         Update a premise by premise_id using the provided data
 
         Args:
-            premise_id: int, the ID of the premise we want to update
+            premise_id: UUID, the ID of the premise we want to update
             premise_data: schema containing an optional `description`, `contact_number` and `premise_type` with literal list of types
 
         Returns:
@@ -167,12 +168,12 @@ class PremiseRepo:
         await self.session.refresh(premise, attribute_names=["landlord"])
         return premise
 
-    async def get_premises_landlord(self, premise_id: int) -> User | None:
+    async def get_premises_landlord(self, premise_id: UUID) -> User | None:
         """
         Get the landlord of a premise by premise_id
 
         Args:
-            premise_id: int, the ID of the premise we want to retrieve
+            premise_id: UUID, the ID of the premise we want to retrieve
 
         Returns:
             User or `None`
@@ -186,7 +187,7 @@ class PremiseRepo:
         landlord = premise.landlord if premise else None
         return landlord
 
-    async def get_premise_price_by_premise_id(self, premise_id: int) -> Decimal:
+    async def get_premise_price_by_premise_id(self, premise_id: UUID) -> Decimal:
         stmt = (
             select(PremiseFeature.price)
             .join(PremiseFeature.premise)

@@ -2,11 +2,12 @@ import asyncio
 from dataclasses import dataclass, replace
 from datetime import date, timedelta
 from decimal import Decimal
+from uuid import UUID
 
 import pytest
 from fastapi import HTTPException
 from httpx import AsyncClient
-from models import Booking, Payment, Premise, User  # adjust to your models path
+from models import Booking, Payment, User
 from services.bookings_service import BookingService
 from sqlalchemy import func, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -30,9 +31,9 @@ PREMISE_JSON = {
 
 @dataclass
 class Ctx:  # context
-    landlord_id: int
-    renter_id: int
-    premise_id: int
+    landlord_id: UUID
+    renter_id: UUID
+    premise_id: UUID
     landlord_headers: dict[str, str]
     renter_headers: dict[str, str]
 
@@ -78,7 +79,7 @@ async def _setup(
         select(User.id).where(User.email == "landlord@mail.com")
     )
     renter_id = await db.scalar(select(User.id).where(User.email == "renter@mail.com"))
-    premise_id = await db.scalar(select(Premise.id))
+    premise_id = UUID(resp.json()["id"])
 
     # Fund the renter directly in the DB so the tests don't depend on /top-up.
     await db.execute(
@@ -92,7 +93,7 @@ async def _book(client: AsyncClient, ctx: Ctx, date_from: date, date_to: date):
     return await client.post(
         "/api/bookings",
         json={
-            "premise_id": ctx.premise_id,
+            "premise_id": str(ctx.premise_id),
             "date_from": date_from.isoformat(),
             "date_to": date_to.isoformat(),
         },
@@ -100,7 +101,7 @@ async def _book(client: AsyncClient, ctx: Ctx, date_from: date, date_to: date):
     )
 
 
-async def _balance(db: AsyncSession, user_id: int) -> Decimal:
+async def _balance(db: AsyncSession, user_id: UUID) -> Decimal:
     # Selecting a column (not the ORM object) always returns the fresh DB value.
     return await db.scalar(select(User.balance).where(User.id == user_id))
 
@@ -116,9 +117,8 @@ async def test_create_double_bookings(concurrent_client: AsyncClient, db_session
             concurrent_client, f"renter{i}", f"renter{i}@mail.com", f"877700011{i}0"
         )
         renters.append(headers)
-        user_id = i + 2  # the landlord is id 1
         top_up = await concurrent_client.post(
-            f"/api/users/{user_id}/top-up", json={"sum": 50000}, headers=headers
+            "/api/users/me/top-up", json={"sum": 50000}, headers=headers
         )
         assert top_up.status_code in (200, 201), top_up.text
 
@@ -146,8 +146,7 @@ async def test_create_double_bookings(concurrent_client: AsyncClient, db_session
         headers=landlord,
     )
     assert premise_response.status_code in (200, 201), premise_response.text
-    print("PREMISE RESPONSE:", premise_response.json())
-    premise_id = 1
+    premise_id = premise_response.json()["id"]
 
     today = date.today()
     payload = {
@@ -171,7 +170,11 @@ async def test_create_double_bookings(concurrent_client: AsyncClient, db_session
     payments = await db_session.scalar(select(func.count()).select_from(Payment))
     assert payments == 1
 
-    balances = [await _balance(db_session, user_id) for user_id in range(2, 7)]
+    renter_ids = (
+        await db_session.scalars(select(User.id).where(User.email.like("renter%")))
+    ).all()
+    assert len(renter_ids) == 5
+    balances = [await _balance(db_session, user_id) for user_id in renter_ids]
     assert sorted(balances) == [Decimal(30000)] + [Decimal(50000)] * 4
 
 
@@ -273,7 +276,7 @@ async def test_cannot_cancel_someone_elses_booking(client, db_session):
     assert await db_session.scalar(select(Payment.status)) == "frozen"
 
 
-async def _create_finished_booking(client, db: AsyncSession, ctx: Ctx) -> int:
+async def _create_finished_booking(client, db: AsyncSession, ctx: Ctx) -> UUID:
     """Create a booking via the API, then move its dates into the past."""
     today = date.today()
     resp = await _book(
@@ -385,9 +388,7 @@ async def test_same_dates_on_another_premise_are_allowed(client, db_session):
         "/api/premises/new", json=PREMISE_JSON, headers=ctx.landlord_headers
     )
     assert resp.status_code in (200, 201), resp.text
-    second_premise_id = await db_session.scalar(
-        select(Premise.id).order_by(Premise.id.desc()).limit(1)
-    )
+    second_premise_id = UUID(resp.json()["id"])
     other = replace(ctx, premise_id=second_premise_id)
 
     first = await _book(client, ctx, d, d + timedelta(days=2))

@@ -1,5 +1,6 @@
 import logging
 from decimal import Decimal
+from uuid import UUID
 
 from core.security import hash_password
 from models.users_model import User
@@ -14,12 +15,12 @@ class UserRepo:
     def __init__(self, session: AsyncSession):
         self.session = session
 
-    async def get_user_by_id(self, user_id: int) -> User | None:
+    async def get_user_by_id(self, user_id: UUID) -> User | None:
         """
         Get user by his id
 
         Args:
-            user_id: int, the ID of the user we want to retrieve
+            user_id: UUID, the ID of the user we want to retrieve
 
         Returns:
             Returns the user according to the `UserPublic` or `UserPrivate` schema or None
@@ -84,7 +85,7 @@ class UserRepo:
             raise
 
     async def top_up_balance(
-        self, user_id: int, top_up_amount: UserTopUpBalance
+        self, user_id: UUID, top_up_amount: UserTopUpBalance
     ) -> None:
         """
         ONLY FOR 1 ROUTER TO TOP UP USER'S BALANCE
@@ -102,14 +103,14 @@ class UserRepo:
         await self.session.execute(stmt)
         await self.session.commit()
 
-    async def credit_balance(self, user_id: int, amount: Decimal) -> None:
+    async def credit_balance(self, user_id: UUID, amount: Decimal) -> None:
         """Add an amount to a user's balance.
 
         The addition is done inside the database (``balance = balance + amount``),
         so concurrent credits cannot overwrite each other. Does not commit.
 
         Args:
-            user_id (int): ID of the user whose balance is increased.
+            user_id (UUID): ID of the user whose balance is increased.
             amount (Decimal): Amount to add (must be positive).
         """
         stmt = (

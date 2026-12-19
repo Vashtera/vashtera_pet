@@ -1,3 +1,5 @@
+from uuid import UUID
+
 from auth import CurrentUser
 from database import get_db
 from fastapi import APIRouter, Depends, status
@@ -42,7 +44,7 @@ async def create_booking(
 
 @router.post("/{booking_id}/cancel", status_code=status.HTTP_200_OK)
 async def cancel_booking(
-    booking_id: int,
+    booking_id: UUID,
     renter: CurrentUser,
     db: BookingService = Depends(get_booking_service),
 ):

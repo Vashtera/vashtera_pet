@@ -95,7 +95,7 @@ async def login_for_access_token(
     return Token(access_token=access_token, token_type="bearer")
 
 
-@router.post("/{user_id}/top-up", status_code=status.HTTP_200_OK)
+@router.post("/me/top-up", status_code=status.HTTP_200_OK)
 async def top_up_balance(
     user: CurrentUser,
     top_up_amount: UserTopUpBalance,
@@ -105,6 +105,9 @@ async def top_up_balance(
     This function is only intended to top up virtual money for
     the purpose of gaining experience using the platform.
     In the future, I may add real escrow payments.
+
+    The path is ``/me/top-up``: the user is always taken from the access
+    token, so nobody can top up another user's balance by changing the URL.
 
     Args:
         user - this is a registered user who has passed the verification in `auth.py`

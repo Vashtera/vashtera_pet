@@ -1,5 +1,6 @@
 from datetime import date, datetime
 from enum import StrEnum
+from uuid import UUID
 
 from models.bookings_model import Booking
 from schemas.bookings_scheme import BookingCreate
@@ -20,13 +21,13 @@ class BookingRepo:
     def __init__(self, session: AsyncSession):
         self.session = session
 
-    async def get_booking_by_id(self, booking_id: int) -> Booking | None:
+    async def get_booking_by_id(self, booking_id: UUID) -> Booking | None:
         stmt = select(Booking).where(Booking.id == booking_id)
         result = await self.session.execute(stmt)
         return result.scalar_one_or_none()
 
     async def get_booking_with_renter_by_id(
-        self, booking_id: int, renter_id: int
+        self, booking_id: UUID, renter_id: UUID
     ) -> Booking | None:
         stmt = select(Booking).where(
             Booking.id == booking_id, Booking.renter_id == renter_id
@@ -59,9 +60,9 @@ class BookingRepo:
 
     async def create_booking(
         self,
-        new_renter_id: int,
+        new_renter_id: UUID,
         booking: BookingCreate,
-        new_payment_id: int,
+        new_payment_id: UUID,
         expires_at_time: datetime,
     ) -> Booking | None:
         """
@@ -87,21 +88,21 @@ class BookingRepo:
         await self.session.refresh(db_booking)
         return db_booking
 
-    async def get_a_new_booking_id_by_renter_id(self, renter_id: int) -> int:
+    async def get_a_new_booking_id_by_renter_id(self, renter_id: UUID) -> UUID:
         stmt = select(Booking.id).where(
             Booking.renter_id == renter_id, Booking.status == BookingStatus.PENDING
         )
         result = await self.session.execute(stmt)
         return result.scalar_one_or_none()
 
-    async def get_pending_booking_ids_for_expire(self, now: datetime) -> list[int]:
+    async def get_pending_booking_ids_for_expire(self, now: datetime) -> list[UUID]:
         stmt = select(Booking.id).where(
             Booking.status == BookingStatus.PENDING, Booking.expires_at > now
         )
         result = await self.session.execute(stmt)
         return result.scalars().all()
 
-    async def get_finished_booking_ids(self, today: date) -> list[int]:
+    async def get_finished_booking_ids(self, today: date) -> list[UUID]:
         """Return IDs of confirmed bookings whose stay is already over.
 
         A booking is finished when its check-out date (the exclusive upper
@@ -121,7 +122,7 @@ class BookingRepo:
         result = await self.session.execute(stmt)
         return result.scalars().all()
 
-    async def update_status_to_confirmed(self, booking_id: int) -> None:
+    async def update_status_to_confirmed(self, booking_id: UUID) -> None:
         stmt = (
             update(Booking)
             .where(Booking.id == booking_id, Booking.status == BookingStatus.PENDING)
@@ -130,7 +131,7 @@ class BookingRepo:
         await self.session.execute(stmt)
         await self.session.flush()
 
-    async def update_status_to_completed(self, booking_id: int) -> None:
+    async def update_status_to_completed(self, booking_id: UUID) -> None:
         """Set the booking status to ``completed``.
 
         Flushes the change but does not commit; the caller owns the transaction.
@@ -146,7 +147,7 @@ class BookingRepo:
         await self.session.execute(stmt)
         await self.session.flush()
 
-    async def update_status_to_cancelled(self, booking_id: int) -> None:
+    async def update_status_to_cancelled(self, booking_id: UUID) -> None:
         """Set the booking status to ``cancelled``.
 
         Flushes the change but does not commit; the caller owns the transaction.
@@ -163,7 +164,7 @@ class BookingRepo:
         await self.session.execute(stmt)
         await self.session.flush()
 
-    async def update_status_to_expired(self, booking_id: int) -> None:
+    async def update_status_to_expired(self, booking_id: UUID) -> None:
         stmt = (
             update(Booking)
             .where(Booking.id == booking_id, Booking.status == BookingStatus.PENDING)
@@ -172,7 +173,7 @@ class BookingRepo:
         await self.session.execute(stmt)
         await self.session.flush()
 
-    async def get_arrival_date_by_id(self, booking_id: int) -> date | None:
+    async def get_arrival_date_by_id(self, booking_id: UUID) -> date | None:
         """Return the check-in date of a confirmed booking.
 
         Args:

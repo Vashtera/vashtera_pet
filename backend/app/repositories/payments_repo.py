@@ -1,5 +1,6 @@
 from decimal import Decimal
 from enum import StrEnum
+from uuid import UUID
 
 from models.payments_model import Payment
 from models.users_model import User
@@ -18,7 +19,7 @@ class PaymentRepo:
     def __init__(self, session: AsyncSession):
         self.session = session
 
-    async def get_payment_by_id(self, payment_id: int) -> Payment | None:
+    async def get_payment_by_id(self, payment_id: UUID) -> Payment | None:
         """
         Retrieve a payment by ID.
 
@@ -33,8 +34,8 @@ class PaymentRepo:
         return result.scalar_one_or_none()
 
     async def balance_deduction(
-        self, user_id: int, deduction_amount: Decimal
-    ) -> int | None:
+        self, user_id: UUID, deduction_amount: Decimal
+    ) -> UUID | None:
         """
         Function for deducting a user's balance by their ID,
         ensuring that the balance is greater than or equal to the deduction amount.
@@ -69,7 +70,7 @@ class PaymentRepo:
         return new_payment
 
     async def update_status_to_released(
-        self, payment_id: int
+        self, payment_id: UUID
     ) -> tuple[Decimal, int] | None:
         """Move a payment from ``frozen`` to ``released``.
 
@@ -77,7 +78,7 @@ class PaymentRepo:
         repeated calls cannot release the same payment twice. Does not commit.
 
         Args:
-            payment_id (int): ID of the payment to release.
+            payment_id (UUID): ID of the payment to release.
 
         Returns:
             tuple[Decimal, int] | None: ``(total, to_landlord_id)`` of the released
@@ -93,7 +94,7 @@ class PaymentRepo:
         await self.session.flush()
         return result.one_or_none()
 
-    async def update_status_to_refunded(self, payment_id: int) -> Decimal | None:
+    async def update_status_to_refunded(self, payment_id: UUID) -> Decimal | None:
         """Atomically move a payment from ``frozen`` to ``refunded``.
 
         The conditional UPDATE makes the operation idempotent: a payment that

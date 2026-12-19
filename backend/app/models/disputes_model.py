@@ -1,3 +1,4 @@
+import uuid
 from datetime import UTC, datetime
 
 from database import Base
@@ -8,17 +9,17 @@ from sqlalchemy.orm import Mapped, mapped_column
 class Dispute(Base):
     __tablename__ = "disputes"
 
-    id: Mapped[int] = mapped_column(primary_key=True, unique=True, index=True)
-    renter_id: Mapped[int] = mapped_column(
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    renter_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("users.id"), index=True, nullable=False
     )
-    landlord_id: Mapped[int] = mapped_column(
+    landlord_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("users.id"), index=True, nullable=False
     )
-    booking_id: Mapped[int] = mapped_column(
+    booking_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("bookings.id"), index=True, nullable=False
     )
-    mod_dispute: Mapped[int] = mapped_column(
+    mod_dispute: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("users.id"), index=True, nullable=False
     )
     reason: Mapped[str] = mapped_column(TEXT, nullable=False)

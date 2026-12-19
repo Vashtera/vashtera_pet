@@ -1,5 +1,6 @@
 from datetime import date, datetime
 from typing import Literal
+from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict
 from schemas.premises_scheme import ShortPremiseResponse
@@ -11,13 +12,13 @@ class ORMBase(BaseModel):
 
 
 class BookingCreate(ORMBase):
-    premise_id: int
+    premise_id: UUID
     date_from: date
     date_to: date
 
 
 class BookingResponse(ORMBase):
-    id: int
+    id: UUID
     premise: ShortPremiseResponse
     landlord: UserPublic
     date_from: date
