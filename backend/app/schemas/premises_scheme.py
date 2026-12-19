@@ -48,7 +48,7 @@ class FeatureCreate(FeatureResponse):
 class PremiseResponse(ORMBase):
     id: UUID
     views: int
-    contact_number: str
+    contact_number: str = Field(min_length=1, max_length=12)
     created_at: datetime
     description: str | None
     status: str
@@ -74,11 +74,11 @@ class SetPremiseInCache(PremiseResponse):
 class PremiseCreate(ORMBase):
     premise_type: PremiseType
     description: str | None
-    contact_number: str
+    contact_number: str = Field(min_length=1, max_length=12)
 
 
 class PremiseUpdate(ORMBase):
-    contact_number: str | None
+    contact_number: str | None = Field(min_length=1, max_length=12)
     description: str | None
     premise_type: PremiseType | None
 
