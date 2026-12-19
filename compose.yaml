@@ -12,10 +12,27 @@ services:
       LOG_TO_FILE: "false"
     ports:
       - 8000:8000
+    # Python is already in the image, so no curl is needed for the check.
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
     depends_on:
       db:
         condition: service_healthy
       redis:
+        condition: service_healthy
+
+  frontend:
+    image: booking_frontend
+    build:
+      context: ./frontend
+    ports:
+      - 8080:8080
+    depends_on:
+      backend:
         condition: service_healthy
 
   redis:

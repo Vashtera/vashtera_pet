@@ -2,11 +2,12 @@ import asyncio
 from dataclasses import dataclass, replace
 from datetime import date, timedelta
 from decimal import Decimal
+from uuid import UUID
 
 import pytest
 from fastapi import HTTPException
 from httpx import AsyncClient
-from models import Booking, Payment, Premise, User  # adjust to your models path
+from models import Booking, Payment, User
 from services.bookings_service import BookingService
 from sqlalchemy import func, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -30,9 +31,9 @@ PREMISE_JSON = {
 
 @dataclass
 class Ctx:  # context
-    landlord_id: int
-    renter_id: int
-    premise_id: int
+    landlord_id: UUID
+    renter_id: UUID
+    premise_id: UUID
     landlord_headers: dict[str, str]
     renter_headers: dict[str, str]
 
@@ -78,7 +79,7 @@ async def _setup(
         select(User.id).where(User.email == "landlord@mail.com")
     )
     renter_id = await db.scalar(select(User.id).where(User.email == "renter@mail.com"))
-    premise_id = await db.scalar(select(Premise.id))
+    premise_id = UUID(resp.json()["id"])
 
     # Fund the renter directly in the DB so the tests don't depend on /top-up.
     await db.execute(
@@ -89,18 +90,31 @@ async def _setup(
 
 
 async def _book(client: AsyncClient, ctx: Ctx, date_from: date, date_to: date):
-    return await client.post(
+    """Book and pay in one go: POST /api/bookings (hold), then /pay.
+
+    Returns the hold response (201) when both steps succeed, otherwise the
+    first failing response, so tests can assert on a single status code.
+    """
+    hold = await client.post(
         "/api/bookings",
         json={
-            "premise_id": ctx.premise_id,
+            "premise_id": str(ctx.premise_id),
             "date_from": date_from.isoformat(),
             "date_to": date_to.isoformat(),
         },
         headers=ctx.renter_headers,
     )
+    if hold.status_code != 201:
+        return hold
+    pay = await client.post(
+        f"/api/bookings/{hold.json()['id']}/pay", headers=ctx.renter_headers
+    )
+    if pay.status_code != 200:
+        return pay
+    return hold
 
 
-async def _balance(db: AsyncSession, user_id: int) -> Decimal:
+async def _balance(db: AsyncSession, user_id: UUID) -> Decimal:
     # Selecting a column (not the ORM object) always returns the fresh DB value.
     return await db.scalar(select(User.balance).where(User.id == user_id))
 
@@ -116,9 +130,8 @@ async def test_create_double_bookings(concurrent_client: AsyncClient, db_session
             concurrent_client, f"renter{i}", f"renter{i}@mail.com", f"877700011{i}0"
         )
         renters.append(headers)
-        user_id = i + 2  # the landlord is id 1
         top_up = await concurrent_client.post(
-            f"/api/users/{user_id}/top-up", json={"sum": 50000}, headers=headers
+            "/api/users/me/top-up", json={"sum": 50000}, headers=headers
         )
         assert top_up.status_code in (200, 201), top_up.text
 
@@ -146,8 +159,7 @@ async def test_create_double_bookings(concurrent_client: AsyncClient, db_session
         headers=landlord,
     )
     assert premise_response.status_code in (200, 201), premise_response.text
-    print("PREMISE RESPONSE:", premise_response.json())
-    premise_id = 1
+    premise_id = premise_response.json()["id"]
 
     today = date.today()
     payload = {
@@ -166,12 +178,23 @@ async def test_create_double_bookings(concurrent_client: AsyncClient, db_session
     statuses = sorted(r.status_code for r in responses)
     assert statuses == [201, 409, 409, 409, 409], [r.text for r in responses]
 
-    # Rollback check: the loser's request failed after the deduction and payment
-    # creation, so exactly one payment must exist and only one renter has paid.
+    # The race is decided at the hold; the single winner then pays.
+    winner_index = next(i for i, r in enumerate(responses) if r.status_code == 201)
+    pay = await concurrent_client.post(
+        f"/api/bookings/{responses[winner_index].json()['id']}/pay",
+        headers=renters[winner_index],
+    )
+    assert pay.status_code == 200, pay.text
+
+    # Exactly one payment must exist and only one renter has paid.
     payments = await db_session.scalar(select(func.count()).select_from(Payment))
     assert payments == 1
 
-    balances = [await _balance(db_session, user_id) for user_id in range(2, 7)]
+    renter_ids = (
+        await db_session.scalars(select(User.id).where(User.email.like("renter%")))
+    ).all()
+    assert len(renter_ids) == 5
+    balances = [await _balance(db_session, user_id) for user_id in renter_ids]
     assert sorted(balances) == [Decimal(30000)] + [Decimal(50000)] * 4
 
 
@@ -233,31 +256,34 @@ async def test_second_cancel_does_not_refund_twice(client, db_session):
     assert first.status_code == 200, first.text
 
     second = await client.post(url, headers=ctx.renter_headers)
-    assert second.status_code >= 400  # tighten to 409 once you return it
+    assert second.status_code == 409, second.text
 
     assert await _balance(db_session, ctx.renter_id) == Decimal(50000)  # not 70000
 
 
 @pytest.mark.anyio
 async def test_insufficient_funds_leaves_everything_unchanged(client, db_session):
-    """Not enough money: no booking, no payment, balance untouched."""
+    """Not enough money: pay fails, the hold stays pending, no payment, balance untouched."""
     ctx = await _setup(client, db_session, renter_balance="1000")
     today = date.today()
 
     resp = await _book(
         client, ctx, today + timedelta(days=1), today + timedelta(days=3)
     )
-    assert resp.status_code >= 400
-    assert resp.status_code != 201
+    assert resp.status_code == 400, resp.text
 
     assert await _balance(db_session, ctx.renter_id) == Decimal(1000)
-    assert await db_session.scalar(select(func.count()).select_from(Booking)) == 0
+    # The hold was created before the payment step, and the failed payment
+    # rolled back only itself: the booking stays pending (no money) so the
+    # renter can top up and pay before it expires.
+    assert await db_session.scalar(select(Booking.status)) == "pending"
+    assert await db_session.scalar(select(Booking.payment_id)) is None
     assert await db_session.scalar(select(func.count()).select_from(Payment)) == 0
 
 
 @pytest.mark.anyio
 async def test_cannot_cancel_someone_elses_booking(client, db_session):
-    """Another user gets 404 and nothing changes."""
+    """Another user gets 403 and nothing changes."""
     ctx = await _setup(client, db_session)
     today = date.today()
     await _book(client, ctx, today + timedelta(days=1), today + timedelta(days=3))
@@ -267,13 +293,13 @@ async def test_cannot_cancel_someone_elses_booking(client, db_session):
         client, "stranger", "stranger@mail.com", "87770001144"
     )
     resp = await client.post(f"/api/bookings/{booking_id}/cancel", headers=stranger)
-    assert resp.status_code == 404
+    assert resp.status_code == 403
 
     assert await db_session.scalar(select(Booking.status)) == "confirmed"
     assert await db_session.scalar(select(Payment.status)) == "frozen"
 
 
-async def _create_finished_booking(client, db: AsyncSession, ctx: Ctx) -> int:
+async def _create_finished_booking(client, db: AsyncSession, ctx: Ctx) -> UUID:
     """Create a booking via the API, then move its dates into the past."""
     today = date.today()
     resp = await _book(
@@ -385,9 +411,7 @@ async def test_same_dates_on_another_premise_are_allowed(client, db_session):
         "/api/premises/new", json=PREMISE_JSON, headers=ctx.landlord_headers
     )
     assert resp.status_code in (200, 201), resp.text
-    second_premise_id = await db_session.scalar(
-        select(Premise.id).order_by(Premise.id.desc()).limit(1)
-    )
+    second_premise_id = UUID(resp.json()["id"])
     other = replace(ctx, premise_id=second_premise_id)
 
     first = await _book(client, ctx, d, d + timedelta(days=2))

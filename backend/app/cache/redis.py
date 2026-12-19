@@ -1,40 +1,128 @@
-import json
+"""Redis helpers: viewing history, search history and rate limiting.
 
+Redis is only a convenience layer here, never needed for correctness. If
+Redis is down, every method logs a warning and degrades gracefully: the
+histories come back empty, nothing is saved, and the rate limit lets the
+request through. Search and booking keep working.
+"""
+
+import json
+import logging
+from uuid import UUID
+
+from core.config import settings
 from redis.asyncio import Redis
+from redis.asyncio.retry import Retry
+from redis.backoff import NoBackoff
+from redis.exceptions import RedisError
 from schemas.premises_scheme import SetPremiseInCache
+
+logger = logging.getLogger(__name__)
 
 
 class RedisCacheBackend:
     def __init__(self, redis_url: str):
-        self.redis = Redis.from_url(redis_url, decode_responses=True)
+        """Create the client. No connection is opened until the first command.
+
+        Short timeouts and no retries: when Redis is down, a request should
+        lose its history within about a second instead of hanging.
+        """
+        self.redis = Redis.from_url(
+            redis_url,
+            decode_responses=True,
+            socket_connect_timeout=1,
+            socket_timeout=1,
+            retry=Retry(NoBackoff(), retries=0),
+        )
+
+    async def close(self) -> None:
+        """Close the connection pool (called on application shutdown)."""
+        await self.redis.aclose()
+
+    async def ping(self) -> bool:
+        """Return True if Redis answers, False otherwise (used by /health)."""
+        try:
+            return bool(await self.redis.ping())
+        except RedisError:
+            return False
 
     async def _get_json_list(self, key: str) -> list[dict]:
-        raw_data = await self.redis.lrange(key, 0, -1)
+        """Read a Redis list of JSON strings; an empty list if Redis is down."""
+        try:
+            raw_data = await self.redis.lrange(key, 0, -1)
+        except RedisError:
+            logger.warning("Redis unavailable, returning empty list: key=%s", key)
+            return []
         return [json.loads(item) for item in raw_data]
 
+    async def _push_unique(self, key: str, item: str) -> None:
+        """Move ``item`` to the top of the list, keeping only the last 5 entries.
+
+        All three commands run in one MULTI/EXEC transaction, so no other
+        client can see the list in between.
+        """
+        try:
+            async with self.redis.pipeline(transaction=True) as pipe:
+                pipe.lrem(key, 0, item)  # remove all duplicates, if they exist
+                pipe.lpush(key, item)
+                pipe.ltrim(key, 0, 4)
+                await pipe.execute()
+        except RedisError:
+            logger.warning("Redis unavailable, history not saved: key=%s", key)
+
     async def set_for_viewing_history(
-        self, user_id: int, value: SetPremiseInCache
+        self, user_id: UUID, value: SetPremiseInCache
     ) -> None:
+        """Save a viewed premise at the top of the user's viewing history."""
         key = f"viewing:history:{user_id}"
+        await self._push_unique(key, value.model_dump_json())
 
-        await self.redis.lrem(
-            key, 0, value.model_dump_json()
-        )  # remove all duplicates, if they exist
-        await self.redis.lpush(key, value.model_dump_json())
-        await self.redis.ltrim(key, 0, 4)
-
-    async def get_viewing_history(self, user_id: int) -> list[dict]:
+    async def get_viewing_history(self, user_id: UUID) -> list[dict]:
+        """Return the user's last viewed premises, newest first."""
         key = f"viewing:history:{user_id}"
         return await self._get_json_list(key)
 
-    async def set_for_searching_history(self, user_id: int, filters: dict) -> None:
+    async def set_for_searching_history(self, user_id: UUID, filters: dict) -> None:
+        """Save a search (its filters) at the top of the user's search history."""
         key = f"search:history:{user_id}"
         item = json.dumps(filters, sort_keys=True)
+        await self._push_unique(key, item)
 
-        await self.redis.lrem(key, 0, item)  # remove all duplicates, if they exist
-        await self.redis.lpush(key, item)
-        await self.redis.ltrim(key, 0, 4)
-
-    async def get_searching_history(self, user_id: int) -> list[dict]:
+    async def get_searching_history(self, user_id: UUID) -> list[dict]:
+        """Return the user's last searches (filter dicts), newest first."""
         key = f"search:history:{user_id}"
         return await self._get_json_list(key)
+
+    async def allow_request(self, key: str, limit: int, window_seconds: int) -> bool:
+        """Fixed-window rate limit: at most ``limit`` calls per window.
+
+        INCR counts the call; EXPIRE ... NX starts the window on the first
+        call only. Both run in one transaction, so the counter can never be
+        left without an expiry (which would block the user forever).
+
+        Returns:
+            True if the call is allowed. Also True when Redis is down: the
+            rate limit is an extra layer, not the real protection.
+        """
+        try:
+            async with self.redis.pipeline(transaction=True) as pipe:
+                pipe.incr(key)
+                pipe.expire(key, window_seconds, nx=True)
+                count, _ = await pipe.execute()
+        except RedisError:
+            logger.warning("Redis unavailable, rate limit skipped: key=%s", key)
+            return True
+        return count <= limit
+
+
+# One shared client for the whole application (it holds a connection pool).
+# It is closed in the FastAPI lifespan.
+cache_backend = RedisCacheBackend(settings.redis_url)
+
+
+def get_cache() -> RedisCacheBackend:
+    """FastAPI dependency returning the shared Redis backend.
+
+    Tests override it to use a separate Redis database.
+    """
+    return cache_backend

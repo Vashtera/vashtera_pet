@@ -1,0 +1,67 @@
+# Goal
+You are a senior full-stack engineer finishing my pet project "Vashtera", a booking/Airbnb-style rental platform. I am a junior developer who will use it for job applications, so the code must be clean, simple, idiomatic and explainable: I must be able to defend every non-trivial decision in an interview. Prefer simple over clever.
+
+# How to work
+Work in phases and STOP at the end of each one for my review.
+- Phase 0 (no code changes): read the repo, run the tests, then give me a short plan, the gaps/risks you found, and ask all open product questions at once.
+- Phase 1: backend gaps + UUID identifiers + tests.
+- Phase 2: frontend + frontend Dockerfile + compose.yaml.
+- Phase 3: README.
+At the end of every phase give me: a plain-language summary, the list of changed files, how to verify it, and 3-5 concepts I should understand before moving on. Communicate with me in English (code, docstrings, messages and README are English too). Do NOT run git commit/push unless I ask.
+
+# Decisions already made (do not re-ask)
+- Booking hold lives ONLY in PostgreSQL + the APScheduler job. No Redis for holds, no Celery.
+- Redis is used only for the search history, the view history and optional rate limiting; it is never required for correctness.
+- Public ids are UUID4. Frontend: React + Vite + TypeScript. No .env.example files. Never touch .env.
+
+# Project facts (already implemented)
+- Layout: repo root has pyproject.toml + uv.lock (uv, Python 3.14), alembic/ + alembic.ini, compose.yaml, .dockerignore, backend/Dockerfile, backend/app/ (FastAPI). The code uses FLAT imports (`from core.config import settings`, `from database import ...`); PYTHONPATH is backend/app; pytest.ini in backend/app. Keep this structure and the routers -> services -> repositories layering.
+- Stack: FastAPI, async SQLAlchemy + psycopg, PostgreSQL, Alembic, pytest (anyio), Redis (redis.asyncio), APScheduler jobs started in the FastAPI lifespan, JWT auth (OAuth2PasswordBearer; dependencies CurrentUser and OptionalCurrentUser).
+- Run tests: `cd backend/app && uv run pytest -v` (16 tests currently green). The test DB is built from the models with create_all, NOT from migrations, so schema drift between models and Alembic has happened before.
+- Existing endpoints: POST /api/users/auth/sign-up, POST /api/users/auth/sign-in, POST /api/users/{user_id}/top-up, POST /api/premises/new, GET /api/premises/{premise_id}, POST /api/bookings, POST /api/bookings/{booking_id}/cancel. (Check the repo: I may have already added a router/service/repo for cancelling a hold; reuse it.)
+- Booking domain: statuses pending, confirmed, completed, cancelled, expired. `during` is a daterange [) so check-out day may equal the next check-in. PostgreSQL exclusion constraint `bookings_premise_id_during_excl` (premise_id =, during &&) WHERE status NOT IN ('completed','cancelled','expired') is the final guard against double booking (pending and confirmed bookings both block dates). Autogenerate does not detect exclusion-constraint changes: write such migrations by hand. `bookings.expires_at` is NOT NULL; `bookings.payment_id` is currently NOT NULL.
+- Money: Decimal everywhere, commission 5% (COMMISSION_RATE in payments_service.py), payments frozen -> released/refunded via conditional UPDATEs (`WHERE status='frozen'`), balance deduction `WHERE balance >= amount ... RETURNING`, results always checked, one commit/rollback in the service.
+- Cancel policy for paid bookings: before arrival date = full refund; on/after arrival = no refund, landlord receives total minus commission.
+- Errors: invalid dates 400; conflicts 409 (sqlstate 23P01 AND deadlock 40P01); insufficient funds 400.
+- Background jobs (APScheduler, started/stopped in lifespan): expire_pending_booking (every minute), process_finished_bookings (TODO: should be cron daily at 15:00 Asia/Aqtobe, currently every minute).
+- Conventions: English docstrings on all functions, `logger = logging.getLogger(__name__)`, %s args in log calls (no f-strings), no hardcoded credentials.
+- Docker: compose.yaml has backend, db (postgres, volume), redis. Run: `docker compose --env-file backend/app/.env up --build`. Container env: DATABASE_URL and REDIS_URL are overridden in compose, LOG_TO_FILE=false. Migrations: `docker compose --env-file backend/app/.env run --rm backend alembic upgrade head`.
+
+# Phase 1: backend
+0. UUID identifiers. Sequential integer ids are guessable, so public entities must use UUID4 (`uuid.uuid4`, PostgreSQL UUID type): users, premises, bookings, payments and any other entity that appears in a URL or response. In Phase 0 propose the rollout: replacing primary keys everywhere vs. adding a separate public UUID column; I lean to replacing primary keys. The exclusion constraint depends on the type of premise_id: recreate it by hand and prove with a test that it still blocks overlaps. My dev DB is disposable, but ask me before resetting the Alembic history. Tests hardcode ids 1..6: rewrite them to read ids from responses. Also check `POST /api/users/{user_id}/top-up`: the path user must be validated against the authenticated user (or change it to /me). Mention in Phase 0 whether uuid7 would be better, but implement uuid4 unless I agree.
+1. Booking hold flow (user clicks "Book" -> booking page with a 15-minute timer):
+   - POST /api/bookings/hold: validate dates (400), premise (404), renter is not the landlord (403); reject if the renter already has N active holds (N from settings, default 2; count pending bookings with expires_at > now() in the DB); mark stale pending bookings of that premise as expired first (conditional UPDATE) so nobody waits for the job; insert a `pending` booking with expires_at = now() + 15 min (value from settings, use the DB clock), payment_id NULL, NO money moves; the exclusion constraint rejects overlaps -> 409. Return id, dates, the total price (calculated on the server: nights x price), expires_at and seconds_left (so the frontend does not depend on the browser clock).
+   - POST /api/bookings/{id}/pay: only the booking's renter; ONE transaction: `UPDATE ... WHERE id=:id AND renter_id=:me AND status='pending' AND expires_at > now()` (do NOT rely on the background job for expiry); then deduct balance, create the frozen payment, set payment_id, status -> confirmed; on any failure everything rolls back. Foreign/expired/already paid -> 409 without moving money; insufficient funds -> 400.
+   - Cancel: cancelling a `pending` hold (no payment) just sets `cancelled` and frees the dates; cancelling a confirmed booking keeps the existing refund logic. Extend POST /api/bookings/{id}/cancel or reuse my existing hold-cancel endpoint if it exists.
+   - GET /api/bookings/{id} (owner only) so the booking page survives a page reload.
+   - `payment_id` becomes nullable (migration), filled on pay. The expire job marks pending bookings with expires_at <= now() as `expired` with an idempotent conditional UPDATE and logs how many rows changed. Scheduler must not start in tests.
+   - Decide what happens to the old POST /api/bookings (keep as a one-step shortcut or retire) and tell me in Phase 0.
+2. Search: GET /api/premises with optional filters (city, district, premise_type, price_min/max, rooms, area, date_from/date_to = availability via NOT EXISTS over bookings that are active by the same status rule as the constraint), sorting (price, views, created_at), limit/offset pagination, total count. Ask me in Phase 0 if you think a filter is missing or useless.
+3. Redis features (single shared client created/closed in lifespan). The home page shows, top to bottom: search, previous searches, viewed history. Backend support:
+   - Search history: normalized filters, deduplicated, last N, 7-day window; recorded by the search endpoint for logged-in users. GET /api/users/me/search-history.
+   - View history: sorted set per user (score = timestamp, re-view moves to top, entries older than 7 days removed, key has TTL), recorded in GET /api/premises/{id} only when OptionalCurrentUser is not None. GET /api/users/me/viewed.
+   - Optional rate limit on POST /api/bookings/hold per user (INCR/EXPIRE or sliding window). It is only an extra layer; the cap on active holds in the DB is the real protection.
+   - If Redis is down: search and booking still work; histories and limits degrade gracefully and log a warning. Document the behaviour.
+   - Optional (propose first): cache of availability/search results with invalidation on hold/pay/cancel/expire.
+4. Missing routers the frontend needs (only what is really needed): GET /api/users/me (profile + balance), my bookings (renter), bookings of my premises (landlord), list my premises, premise responses must include their id, sign-up should return 201, GET /health. No premise editing.
+5. Tests, in the existing style (anyio, helpers in tests/helpers.py): hold overlap rejected, hold with the same dates by 5 concurrent renters gives exactly one winner (including the 40P01 path; check ALL renters' balances), expired hold does not block new holds (job lag case: pending but expires_at in the past), pay after expiry rejected, pay by non-owner rejected, double pay charges once, insufficient funds on pay leaves booking pending and balance unchanged, cap on active holds, cancel of a pending hold frees dates, existing cancel/refund cases unchanged, every search filter + pagination + availability, both histories (dedupe, 7-day cut), the expiry job. Propose real Redis vs fakeredis for tests and explain why. Add a schema-drift guard: a test or script that builds an empty DB with `alembic upgrade head` and compares it with the models (and checks the exclusion constraint's predicate explicitly).
+6. Quality: `uv run ruff check` clean, English docstrings on all new functions, logging follows the conventions.
+
+# Phase 2: frontend + Docker
+- React + Vite + TypeScript (strict) in /frontend. Keep it simple: no heavy state libraries unless truly needed, light styling, responsive. UI language: English unless I say otherwise in Phase 0; keep strings in one place.
+- Home page, top to bottom: header (account / login), search filters, previous searches (clickable chips that re-run that search), viewed history (cards). Search results appear after a search is run; propose the exact layout in Phase 0.
+- Booking page: opens after clicking "Book" on a premise (the hold is created when the page opens). It shows the prefilled summary and the server-calculated price, a countdown based on seconds_left from the server (re-sync when the tab regains focus), a Pay button and a Cancel button. On timeout show a notification and a button back to the premise. Survives a page reload via GET /api/bookings/{id}. Handle 400/401/409 with clear messages (dates taken, hold expired, insufficient funds with a link to top-up).
+- Other pages: Premise page (details, date picker), Sign-up/Sign-in, My bookings (cancel + clear refund explanation), Landlord area (create premise, my premises, bookings of my premises), Top-up balance.
+- Typed API client generated from FastAPI's OpenAPI schema; API base URL from env. Propose where to store the JWT (httpOnly cookie vs localStorage) with the security trade-off and wait for my OK. Add CORS to the backend with origins from settings/env.
+- frontend/Dockerfile: multi-stage (node build, then nginx for the static files), pinned versions, non-root user, own .dockerignore.
+- compose.yaml: add a `frontend` service (depends on backend, port, env), add a backend healthcheck, keep db/redis/backend behaviour as is. Verify with a clean `docker compose ... up --build`, run migrations in the container, and smoke-test the whole flow (sign-up, top-up, create premise, search, book -> hold -> pay, cancel, expiry).
+
+# Phase 3: README.md
+English README for a portfolio: what and why; features; architecture diagram (Mermaid); tech stack; how double booking is prevented (exclusion constraint + DB hold with expires_at + expiry check inside pay + scheduler + deadlock handling) and how money safety works (conditional UPDATEs, single transaction, Decimal); role of Redis; API overview (table); run with Docker (quick start); run locally with uv; tests; environment variable names and meaning (take them from core/config.py, never from .env); project structure; roadmap (CI/CD, payment provider, idempotency keys, timezone handling) clearly marked as NOT implemented. Describe only what really exists. Do not add CI yet. Do NOT create .env.example files: I will do it myself.
+
+# Hard rules
+- NEVER open, read, print, log, create or commit .env files or any secrets; never hardcode credentials or passwords in code, compose or README.
+- Do not change money logic, the exclusion constraint or existing tests' assertions without explaining why and getting my OK (the UUID migration is the explicit exception for the constraint). All tests must be green at the end of each phase.
+- Schema changes only via Alembic migrations (hand-written for exclusion constraints), verified with `alembic upgrade head` on an EMPTY database. No destructive actions on my dev DB, no DROP ... CASCADE.
+- When a product or design decision is not covered here: ask, do not guess.
+- Keep the diff reviewable: small focused changes, no unrelated refactors.
