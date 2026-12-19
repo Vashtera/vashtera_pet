@@ -31,5 +31,7 @@
 **/obj
 **/secrets.dev.yaml
 **/values.dev.yaml
+# The frontend has its own image; the backend image does not need it.
+frontend
 LICENSE
 README.md
