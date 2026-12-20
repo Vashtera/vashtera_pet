@@ -15,7 +15,7 @@ class Booking(Base):
     premise_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("premises.id"), index=True, nullable=False
     )
-    premise: Mapped["Premise"] = relationship()
+    premise: Mapped["Premise"] = relationship(foreign_keys=[premise_id])
     renter_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("users.id"), index=True, nullable=False
     )

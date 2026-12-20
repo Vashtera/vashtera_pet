@@ -121,8 +121,5 @@ cache_backend = RedisCacheBackend(settings.redis_url)
 
 
 def get_cache() -> RedisCacheBackend:
-    """FastAPI dependency returning the shared Redis backend.
-
-    Tests override it to use a separate Redis database.
-    """
+    """FastAPI dependency returning the shared Redis backend."""
     return cache_backend
