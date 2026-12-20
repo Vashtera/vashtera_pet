@@ -11,7 +11,6 @@
 - English docstrings/comments. TypeScript strict.
 - Backend tests, ruff and CI must stay green; report real results.
 - Token discipline: pipe command output through head/tail/grep, never cat large files or dump the OpenAPI schema (extract needed paths with jq), don't re-read files already in context, keep messages short.
-- Read AGENT_BRIEF.md for project context and the current phase brief (PHASE2_BRIEF.md) for the task.
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
