@@ -108,13 +108,17 @@ class BookingRepo:
         Returns:
             The number of bookings that were expired.
         """
-        stmt = update(Booking).where(
-            Booking.status == BookingStatus.PENDING,
-            Booking.expires_at <= func.now(),
+        stmt = (
+            update(Booking)
+            .where(
+                Booking.status == BookingStatus.PENDING,
+                Booking.expires_at <= func.now(),
+            )
+            .values(Booking.status == BookingStatus.EXPIRED)
         )
         if premise_id is not None:
             stmt = stmt.where(Booking.premise_id == premise_id)
-        result = await self.session.execute(stmt.values(status=BookingStatus.EXPIRED))
+        result = await self.session.execute(stmt)
         return result.rowcount
 
     async def create_hold(
