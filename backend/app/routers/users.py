@@ -123,6 +123,7 @@ async def sign_out(response: Response) -> None:
     clear_auth_cookie(response)
 
 
+# TODO
 @router.get("/me", response_model=UserPrivate, status_code=status.HTTP_200_OK)
 async def read_me(user: CurrentUser):
     """Return the current user's profile, including the balance."""
