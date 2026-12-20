@@ -58,7 +58,11 @@ class PremiseService:
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="The check-out date must be later than the check-in date.",
             )
-        if filters.price_min > filters.price_max:
+        if (
+            filters.price_min is not None
+            and filters.price_max is not None
+            and filters.price_min > filters.price_max
+        ):
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="price_min cannot be greater than price_max.",
