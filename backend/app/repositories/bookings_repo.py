@@ -114,7 +114,7 @@ class BookingRepo:
                 Booking.status == BookingStatus.PENDING,
                 Booking.expires_at <= func.now(),
             )
-            .values(Booking.status == BookingStatus.EXPIRED)
+            .values(status=BookingStatus.EXPIRED)
         )
         if premise_id is not None:
             stmt = stmt.where(Booking.premise_id == premise_id)
