@@ -1,7 +1,7 @@
 from typing import Annotated
 from uuid import UUID
 
-from auth import CurrentAdmin, CurrentModerator, CurrentUser, OptionalCurrentUser
+from auth import CurrentModerator, CurrentUser, OptionalCurrentUser
 from cache.redis import RedisCacheBackend, get_cache
 from database import get_db
 from fastapi import APIRouter, Depends, Query, status
