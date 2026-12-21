@@ -79,7 +79,10 @@ class RedisCacheBackend:
     async def set_a_view_to_premise(self, premise_id: UUID) -> None:
         """It simply registers a view, incrementing the view counter for the space."""
         key = f"views:counter:{premise_id}"
-        await self.redis.incr(key)
+        try:
+            await self.redis.incr(key)
+        except RedisError:
+            logger.warning("Redis unavailable, view didn't set: key=%s", key)
 
     async def get_a_views_of_premise(self, premise_id: UUID) -> int:
         """Get the number of views of an ad by ID"""

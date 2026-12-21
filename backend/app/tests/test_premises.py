@@ -225,7 +225,7 @@ async def test_viewing_history(client, db_session, test_cache):
 
 @pytest.mark.anyio
 async def test_guest_can_view_premise_without_history(client, db_session, test_cache):
-    """Guests can open a premise; nothing is saved for them."""
+    """Guests can open a premise; no history is saved, only the view counter grows."""
     p = await _three_premises(client)
     client.cookies.clear()
 
@@ -233,7 +233,11 @@ async def test_guest_can_view_premise_without_history(client, db_session, test_c
 
     assert resp.status_code == 200, resp.text
     assert resp.json()["id"] == p.a
-    assert await test_cache.redis.dbsize() == 0
+
+    keys = [k async for k in test_cache.redis.scan_iter("*")]
+    keys = [k.decode() if isinstance(k, bytes) else k for k in keys]
+    assert keys == [f"views:counter:{p.a}"]
+    assert int(await test_cache.redis.get(keys[0])) == 1
 
 
 @pytest.mark.anyio

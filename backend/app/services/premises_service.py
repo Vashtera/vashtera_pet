@@ -124,7 +124,6 @@ class PremiseService:
                 if item.get("id") == str(premise_id):
                     cached = SetPremiseInCache.model_validate(item)
                     # A repeated view moves the premise back to the top.
-                    await self.cache.set_a_view_to_premise(cached.id)
                     await self.cache.set_for_viewing_history(user_id, cached)
                     return cached
 
@@ -134,6 +133,11 @@ class PremiseService:
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail=f"Premise with id {premise_id} not found",
             )
+        if user_id is not None:
+            await self.cache.set_for_viewing_history(
+                user_id, SetPremiseInCache.model_validate(premise)
+            )
+        await self.cache.set_a_view_to_premise(premise.id)
         return premise
 
     async def list_my_premises(self, landlord_id: UUID) -> list:
