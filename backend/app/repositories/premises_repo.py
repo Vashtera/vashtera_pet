@@ -284,11 +284,15 @@ class PremiseRepo:
         await self.session.execute(stmt)
         await self.session.flush()
 
-    async def update_premise_status_to_archived(self, premise_id: UUID) -> None:
+    async def update_premise_status_to_archived(
+        self, premise_id: UUID, landlord_id: UUID
+    ) -> None:
         stmt = (
             update(Premise)
             .where(
-                Premise.id == premise_id, Premise.status == PremiseStatuses.AVAILABLE
+                Premise.landlord_id == landlord_id,
+                Premise.id == premise_id,
+                Premise.status == PremiseStatuses.AVAILABLE,
             )
             .values(status=PremiseStatuses.ARCHIVED)
         )

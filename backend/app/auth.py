@@ -166,5 +166,7 @@ async def get_moderator(user: Annotated[User, Depends(get_current_user)]):
 
 
 CurrentUser = Annotated[User, Depends(get_current_user)]
+CurrentAdmin = Annotated[User, Depends(get_admin)]
+CurrentModerator = Annotated[User, Depends(get_moderator)]
 
 OptionalCurrentUser = Annotated[User | None, Depends(get_current_user_optional)]

@@ -1,7 +1,7 @@
 from typing import Annotated
 from uuid import UUID
 
-from auth import CurrentUser, OptionalCurrentUser
+from auth import CurrentAdmin, CurrentModerator, CurrentUser, OptionalCurrentUser
 from cache.redis import RedisCacheBackend, get_cache
 from database import get_db
 from fastapi import APIRouter, Depends, Query, status
@@ -151,3 +151,32 @@ async def update_premise(
         PremiseResponse: The premise returned by the service.
     """
     return await db.update_premise_by_id(premise_id, premise_data, current_user.id)
+
+
+@router.patch(
+    "/moderator/premises/{premise_id}/approve", status_code=status.HTTP_200_OK
+)
+async def update_premise_status_to_available(
+    premise_id: UUID,
+    current_moderator: CurrentModerator,
+    db: PremiseService = Depends(get_premise_service),
+):
+    await db.update_premise_status_to_available(premise_id)
+
+
+@router.patch("/moderator/premises/{premise_id}/reject", status_code=status.HTTP_200_OK)
+async def update_premise_status_to_cancelled(
+    premise_id: UUID,
+    current_moderator: CurrentModerator,
+    db: PremiseService = Depends(get_premise_service),
+):
+    await db.update_premise_status_to_cancelled(premise_id)
+
+
+@router.patch("/my-premises/{premise_id}/archive", status_code=status.HTTP_200_OK)
+async def update_premise_status_to_archived(
+    premise_id: UUID,
+    current_user: CurrentUser,
+    db: PremiseService = Depends(get_premise_service),
+):
+    await db.update_premise_status_to_archived(premise_id, current_user.id)

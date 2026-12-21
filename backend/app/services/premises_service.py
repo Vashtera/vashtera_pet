@@ -329,7 +329,9 @@ class PremiseService:
             )
         await self.session.update_premise_status_to_cancelled(premise_id)
 
-    async def update_premise_status_to_archived(self, premise_id: UUID) -> None:
+    async def update_premise_status_to_archived(
+        self, premise_id: UUID, landlord_id: UUID
+    ) -> None:
         premise = await self.session.get_premise_by_id(premise_id)
         if not premise:
             logger.warning(
@@ -340,4 +342,14 @@ class PremiseService:
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="Premise not found",
             )
-        await self.session.update_premise_status_to_archived(premise_id)
+        if premise.landlord_id != landlord_id:
+            logger.warning(
+                "Update premise rejected: user is not landlord, user_id=%s, premise_id=%s",
+                landlord_id,
+                premise_id,
+            )
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="You are not a landlord of this premise",
+            )
+        await self.session.update_premise_status_to_archived(premise_id, landlord_id)
