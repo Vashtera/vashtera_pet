@@ -112,12 +112,28 @@ class RedisCacheBackend:
         """
         try:
             async with self.redis.pipeline(transaction=True) as pipe:
+                # incr — COUNTS: increments the counter by 1, returns its new value
                 pipe.incr(key)
+
+                # expire — SETS THE WINDOW: sets TTL=window_seconds, but only if the key
+                # doesn't already have a TTL (nx=True). It doesn't count requests and
+                # doesn't decide allow/deny — it just tells Redis "delete this key after
+                # window_seconds seconds".
                 pipe.expire(key, window_seconds, nx=True)
+
+                # execute — returns both commands' results in order:
+                # count = incr's result (we need this), _ = expire's result (ignored)
                 count, _ = await pipe.execute()
         except RedisError:
             logger.warning("Redis unavailable, rate limit skipped: key=%s", key)
+            # Redis is down → fail-open: the rate limit is an extra layer, not the
+            # real protection, so on failure it's better to allow the request than
+            # to block everyone
             return True
+
+        # THE ONLY place where allow/deny is actually decided.
+        # Compares count (how many times this key was hit in the current window) to limit.
+        # expire plays no role here — it only controls when count resets to zero on its own.
         return count <= limit
 
 
