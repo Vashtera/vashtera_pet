@@ -14,7 +14,7 @@ from schemas.premises_scheme import (
     PremiseSearch,
     PremiseUpdate,
 )
-from sqlalchemy import exists, func, select
+from sqlalchemy import exists, func, select, update
 from sqlalchemy.dialects.postgresql import Range
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -265,3 +265,32 @@ class PremiseRepo:
         )
         result = await self.session.execute(stmt)
         return result.scalars().first()
+
+    async def update_premise_status_to_available(self, premise_id: UUID) -> None:
+        stmt = (
+            update(Premise)
+            .where(Premise.id == premise_id, Premise.status == PremiseStatuses.PENDING)
+            .values(status=PremiseStatuses.AVAILABLE)
+        )
+        await self.session.execute(stmt)
+        await self.session.flush()
+
+    async def update_premise_status_to_cancelled(self, premise_id: UUID) -> None:
+        stmt = (
+            update(Premise)
+            .where(Premise.id == premise_id, Premise.status == PremiseStatuses.PENDING)
+            .values(status=PremiseStatuses.CANCELLED)
+        )
+        await self.session.execute(stmt)
+        await self.session.flush()
+
+    async def update_premise_status_to_archived(self, premise_id: UUID) -> None:
+        stmt = (
+            update(Premise)
+            .where(
+                Premise.id == premise_id, Premise.status == PremiseStatuses.AVAILABLE
+            )
+            .values(status=PremiseStatuses.ARCHIVED)
+        )
+        await self.session.execute(stmt)
+        await self.session.flush()
