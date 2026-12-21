@@ -143,6 +143,28 @@ async def get_current_user(
     return user
 
 
+async def get_admin(user: Annotated[User, Depends(get_current_user)]):
+    try:
+        if user.role != "admin":
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN, detail="User have no rights"
+            )
+        return user
+    except HTTPException as e:
+        raise HTTPException(status_code=403, detail=f"Authorization error: {e}")
+
+
+async def get_moderator(user: Annotated[User, Depends(get_current_user)]):
+    try:
+        if user.role != "moderator":
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN, detail="User have no rights"
+            )
+        return user
+    except HTTPException as e:
+        raise HTTPException(status_code=403, detail=f"Authorization error: {e}")
+
+
 CurrentUser = Annotated[User, Depends(get_current_user)]
 
 OptionalCurrentUser = Annotated[User | None, Depends(get_current_user_optional)]
