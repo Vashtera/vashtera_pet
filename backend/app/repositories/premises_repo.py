@@ -67,6 +67,7 @@ class PremiseRepo:
         conditions = []
         if filters.city:
             conditions.append(
+                # Convert all values to the same case and normalize user input
                 func.lower(PremiseAddress.city) == filters.city.strip().lower()
             )
         if filters.district:
@@ -85,11 +86,14 @@ class PremiseRepo:
             conditions.append(PremiseFeature.area >= filters.area_min)
         if filters.date_from and filters.date_to:
             requested = Range(filters.date_from, filters.date_to, bounds="[)")
+
+            # Check for existence based on the filters, and this is faster than using the JOIN method and return Bool.
             overlapping_booking = exists().where(
                 Booking.premise_id == Premise.id,
                 Booking.status.not_in(INACTIVE_STATUSES),
                 Booking.during.overlaps(requested),
             )
+            # `~` - The SQL expression-level equivalent of Python's `not`.
             conditions.append(~overlapping_booking)
 
         base = (
@@ -99,6 +103,8 @@ class PremiseRepo:
             .where(*conditions)
         )
         total = await self.session.scalar(
+            # A query inside another query: logically, the inner `SELECT` runs first,
+            # and the outer query uses its result as an intermediate table or as a value for comparison.
             select(func.count()).select_from(base.subquery())
         )
 

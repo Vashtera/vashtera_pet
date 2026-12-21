@@ -76,6 +76,11 @@ class RedisCacheBackend:
         except RedisError:
             logger.warning("Redis unavailable, history not saved: key=%s", key)
 
+    async def set_a_view_to_premise(self, premise_id: UUID) -> None:
+        """It simply registers a view, incrementing the view counter for the space."""
+        key = f"views:counter:{premise_id}"
+        await self.redis.incr(key)
+
     async def set_for_viewing_history(
         self, user_id: UUID, value: SetPremiseInCache
     ) -> None:
