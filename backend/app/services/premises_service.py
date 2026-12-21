@@ -302,3 +302,42 @@ class PremiseService:
 
         await self.session.update_premise_by_id(premise_id, premise_data)
         return premise
+
+    async def update_premise_status_to_available(self, premise_id: UUID) -> None:
+        premise = await self.session.get_premise_by_id(premise_id)
+        if not premise:
+            logger.warning(
+                "Update premise status to available rejected: premise not found, premise_id=%s",
+                premise_id,
+            )
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Premise not found",
+            )
+        await self.session.update_premise_status_to_available(premise_id)
+
+    async def update_premise_status_to_cancelled(self, premise_id: UUID) -> None:
+        premise = await self.session.get_premise_by_id(premise_id)
+        if not premise:
+            logger.warning(
+                "Update premise status to cancelled rejected: premise not found, premise_id=%s",
+                premise_id,
+            )
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Premise not found",
+            )
+        await self.session.update_premise_status_to_cancelled(premise_id)
+
+    async def update_premise_status_to_archived(self, premise_id: UUID) -> None:
+        premise = await self.session.get_premise_by_id(premise_id)
+        if not premise:
+            logger.warning(
+                "Update premise status to archived rejected: premise not found, premise_id=%s",
+                premise_id,
+            )
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Premise not found",
+            )
+        await self.session.update_premise_status_to_archived(premise_id)
