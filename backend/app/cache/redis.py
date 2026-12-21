@@ -62,10 +62,16 @@ class RedisCacheBackend:
         client can see the list in between.
         """
         try:
-            async with self.redis.pipeline(transaction=True) as pipe:
+            async with (
+                self.redis.pipeline(transaction=True) as pipe
+            ):  # sending multiple Redis commands in one round-trip instead of a separate request for each.
                 pipe.lrem(key, 0, item)  # remove all duplicates, if they exist
-                pipe.lpush(key, item)
-                pipe.ltrim(key, 0, 4)
+                pipe.lpush(
+                    key, item
+                )  # insert all the specified values at the head of the list stored at key
+                pipe.ltrim(
+                    key, 0, 4
+                )  # will modify the list stored at 'key' so that only the first five elements of the list will remain.
                 await pipe.execute()
         except RedisError:
             logger.warning("Redis unavailable, history not saved: key=%s", key)
