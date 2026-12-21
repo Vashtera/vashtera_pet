@@ -88,10 +88,11 @@ class RedisCacheBackend:
         """Get the number of views of an ad by ID"""
         key = f"views:counter:{premise_id}"
         try:
-            return await self.redis.get(key)
+            value = await self.redis.get(key)
         except RedisError:
             logger.warning("Redis unavailable, key is empty: key=%s", key)
-            return None
+            return 0
+        return int(value) if value is not None else 0
 
     async def set_for_viewing_history(
         self, user_id: UUID, value: SetPremiseInCache

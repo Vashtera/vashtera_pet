@@ -10,6 +10,7 @@ from schemas.premises_scheme import (
     FeatureCreate,
     PremiseCreate,
     PremisePage,
+    PremiseResponse,
     PremiseSearch,
     PremiseUpdate,
     SetPremiseInCache,
@@ -137,8 +138,12 @@ class PremiseService:
             await self.cache.set_for_viewing_history(
                 user_id, SetPremiseInCache.model_validate(premise)
             )
-        await self.cache.set_a_view_to_premise(premise.id)
-        return premise
+        response = PremiseResponse.model_validate(premise)
+        # DB value (flushed earlier) + today's delta from Redis
+        response.views = (
+            response.views or 0
+        ) + await self.cache.get_a_views_of_premise(premise_id)
+        return response
 
     async def list_my_premises(self, landlord_id: UUID) -> list:
         """Return all premises owned by the user, newest first."""
