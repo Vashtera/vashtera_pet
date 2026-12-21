@@ -137,6 +137,7 @@ class PremiseService:
             await self.cache.set_for_viewing_history(
                 user_id, SetPremiseInCache.model_validate(premise)
             )
+        await self.cache.set_a_view_to_premise(premise.id)
         return premise
 
     async def list_my_premises(self, landlord_id: UUID) -> list:
