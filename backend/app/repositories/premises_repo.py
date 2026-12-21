@@ -1,5 +1,6 @@
 import logging
 from decimal import Decimal
+from enum import StrEnum
 from uuid import UUID
 
 from models.bookings_model import Booking
@@ -19,6 +20,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 logger = logging.getLogger(__name__)
+
+
+class PremiseStatuses(StrEnum):
+    PENDING = "pending"
+    AVAILABLE = "available"
+    ARCHIVED = "archived"
+    CANCELLED = "cancelled"
 
 
 class PremiseRepo:
