@@ -1,5 +1,6 @@
 import logging
 from decimal import Decimal
+from enum import StrEnum
 from uuid import UUID
 
 from core.security import hash_password
@@ -9,6 +10,13 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 logger = logging.getLogger(__name__)
+
+
+class Roles(StrEnum):
+    USER = "user"
+    LANDLORD = "landlord"
+    MODERATOR = "moderator"
+    ADMIN = "admin"
 
 
 class UserRepo:
