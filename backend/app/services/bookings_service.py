@@ -223,8 +223,10 @@ class BookingService:
         except OperationalError as e:
             await self.session.rollback()
             if getattr(e.orig, "sqlstate", None) == DEADLOCK_DETECTED:
-                # PostgreSQL broke a deadlock between two concurrent bookings
-                # by aborting this one: for the user it is the same conflict.
+                # 40P01 (deadlock_detected): two transactions wait for each other's locks.
+                # Postgres aborts only one of them and rolls it back completely; the other
+                # continues from where it was waiting. The aborted one must rollback and
+                # can only be retried from the beginning.
                 logger.warning(
                     "Deadlock while creating booking: premise_id=%s", booking.premise_id
                 )

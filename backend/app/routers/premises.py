@@ -38,6 +38,10 @@ def get_premise_service(
 @router.get("", response_model=PremisePage, status_code=status.HTTP_200_OK)
 async def search_premises(
     filters: Annotated[PremiseSearch, Query()],
+    # Annotated[PremiseSearch, Query()]: FastAPI reads the query string
+    # (?city=...&sort=...) and builds a single validated PremiseSearch object
+    # from it, instead of declaring every filter as a separate parameter.
+    # Invalid values are rejected with a 422 before the endpoint runs.
     current_user: OptionalCurrentUser,
     db: PremiseService = Depends(get_premise_service),
 ):

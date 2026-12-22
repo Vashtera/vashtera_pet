@@ -93,7 +93,11 @@ class PremiseService:
         (the history removes duplicates).
         """
         saved = filters.model_dump(
-            mode="json", exclude_none=True, exclude={"limit", "offset"}
+            # exclude_none=True - removes from the dictionary fields that were not specified by the user
+            # exclude={"limit", "offset"} - removes pagination parameters.
+            mode="json",
+            exclude_none=True,
+            exclude={"limit", "offset"},
         )
         for key in ("city", "district"):
             if key in saved:

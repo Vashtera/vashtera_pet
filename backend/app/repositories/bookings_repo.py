@@ -53,6 +53,8 @@ class BookingRepo:
             .options(WITH_PREMISE, WITH_FEATURE)
             # populate_existing: re-read the row even if this session already
             # holds the object, so status changes made by UPDATEs are visible.
+            # OR Overwrite the fields of the already-loaded object with
+            # the data that this request has just retrieved from the database.
             .execution_options(populate_existing=True)
         )
         result = await self.session.execute(stmt)
