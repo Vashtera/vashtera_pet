@@ -9,6 +9,7 @@ import { PremiseCard } from "../components/PremiseCard";
 import { SearchForm } from "../components/SearchForm";
 import { en } from "../i18n/en";
 import { useMe } from "../lib/auth";
+import { halfEmptyDates } from "../lib/dates";
 import {
   type Filters,
   PAGE_SIZE,
@@ -27,7 +28,10 @@ export function HomePage() {
   const t = en.search;
 
   const filters = filtersFromParams(params);
-  const searched = Object.keys(filters).length > 0;
+  // With only one date the form shows an error and nothing is requested.
+  const searched =
+    Object.keys(filters).length > 0 &&
+    halfEmptyDates(filters.date_from, filters.date_to).length === 0;
   const offset = Math.max(0, Number(params.get("offset")) || 0);
 
   function runSearch(next: Filters, nextOffset = 0) {

@@ -4,10 +4,12 @@ import { Link, useNavigate, useParams } from "react-router";
 
 import { api } from "../api/client";
 import { ApiError, unwrap } from "../api/errors";
+import { DateRangeField } from "../components/DateRangeField";
 import { ErrorText } from "../components/ErrorText";
 import { en } from "../i18n/en";
 import { useMe } from "../lib/auth";
-import { nightsBetween, todayIso } from "../lib/dates";
+import { type DateKey, emptyDates, nightsBetween, todayIso } from "../lib/dates";
+import { focusField } from "../lib/forms";
 
 export function PremisePage() {
   const { id = "" } = useParams();
@@ -15,6 +17,7 @@ export function PremisePage() {
   const { data: me } = useMe();
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
+  const [missing, setMissing] = useState<DateKey[]>([]);
   const t = en.premise;
 
   const premise = useQuery({
@@ -33,6 +36,12 @@ export function PremisePage() {
   const validDates = nights > 0 && from >= todayIso();
   const type = en.premiseTypes[p.premise_type as keyof typeof en.premiseTypes] ?? p.premise_type;
   const hasImage = !!p.feature.image && /^https?:\/\//.test(p.feature.image);
+
+  function changeDate(key: DateKey, value: string) {
+    if (key === "date_from") setFrom(value);
+    else setTo(value);
+    if (value) setMissing(missing.filter((k) => k !== key));
+  }
 
   function book() {
     const target = `/book?premise=${encodeURIComponent(id)}&from=${from}&to=${to}`;
@@ -76,42 +85,23 @@ export function PremisePage() {
           className="card"
           onSubmit={(e) => {
             e.preventDefault();
-            if (validDates) book();
+            const empty = emptyDates(from, to);
+            setMissing(empty);
+            if (empty[0]) focusField(e.currentTarget, empty[0]);
+            else if (validDates) book();
           }}
         >
           <p className="price">
             {p.feature.price} {en.common.currency}{" "}
             <span className="muted">{en.common.perNight}</span>
           </p>
-          <label>
-            {t.checkIn}
-            <input
-              type="date"
-              min={todayIso()}
-              value={from}
-              onChange={(e) => setFrom(e.target.value)}
-              required
-            />
-          </label>
-          <label>
-            {t.checkOut}
-            <input
-              type="date"
-              min={from || todayIso()}
-              value={to}
-              onChange={(e) => setTo(e.target.value)}
-              required
-            />
-          </label>
+          <DateRangeField from={from} to={to} missing={missing} onChange={changeDate} />
           {nights > 0 && (
             <p className="muted">
               {nights} {nights === 1 ? en.common.night : en.common.nights}
             </p>
           )}
-          <button type="submit" disabled={!validDates}>
-            {t.book}
-          </button>
-          {!validDates && <p className="muted">{t.chooseDates}</p>}
+          <button type="submit">{t.book}</button>
           {!me && (
             <p className="muted">
               <Link to={`/sign-in?next=${encodeURIComponent(`/premises/${id}`)}`}>

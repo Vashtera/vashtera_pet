@@ -33,6 +33,16 @@ export const en = {
     commercial: "Commercial",
     warehouse: "Warehouse",
   },
+  dates: {
+    legend: "Dates",
+    checkIn: "Check-in",
+    checkOut: "Check-out",
+    missing: {
+      date_from: "Add a check-in date.",
+      date_to: "Add a check-out date.",
+    },
+    missingBoth: "Add check-in and check-out dates.",
+  },
   search: {
     title: "Find a place",
     city: "City",
@@ -43,8 +53,6 @@ export const en = {
     priceMax: "Price to",
     roomsMin: "Rooms from",
     areaMin: "Area from (m²)",
-    dateFrom: "Check-in",
-    dateTo: "Check-out",
     sort: "Sort by",
     sortPrice: "Price",
     sortViews: "Views",
@@ -71,9 +79,6 @@ export const en = {
     landlord: "Landlord",
     contact: "Contact",
     book: "Book",
-    checkIn: "Check-in",
-    checkOut: "Check-out",
-    chooseDates: "Choose valid dates to book.",
     bookHint:
       "You will have a limited time to pay after pressing Book. No money is taken until you pay.",
   },

@@ -16,7 +16,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-Vashtera is a FastAPI backend for renting premises: users list premises, other users book them for a date range, and money moves between user balances through an escrow-like payment record. It is async throughout: SQLAlchemy 2.0 async with psycopg, PostgreSQL, Redis, and APScheduler. `frontend/` and `src/vashtera/` are empty placeholders. All real code is in `backend/app/`.
+Vashtera is a FastAPI backend for renting premises: users list premises, other users book them for a date range, and money moves between user balances through an escrow-like payment record. It is async throughout: SQLAlchemy 2.0 async with psycopg, PostgreSQL, Redis, and APScheduler. The backend code is in `backend/app/`. `frontend/` is a working React + TypeScript app (Vite, React Router, TanStack Query) with API types generated from the OpenAPI schema (`npm run gen:api`). `src/vashtera/` is an empty placeholder.
 
 ## Commands
 

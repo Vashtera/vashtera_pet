@@ -17,6 +17,8 @@ ADMIN_URL = _url.set(database="postgres")
 os.environ["DATABASE_URL"] = TEST_URL
 os.environ["SECRET_KEY"] = "test-secret-key-for-testing-only"
 os.environ["SCHEDULER_ENABLED"] = "false"
+# Settings require a bucket name; tests never talk to the real one.
+os.environ["S3_BUCKET_NAME"] = "test-bucket"
 from urllib.parse import urlparse
 
 import pytest

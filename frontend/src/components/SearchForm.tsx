@@ -2,8 +2,10 @@ import { type FormEvent, useState } from "react";
 
 import { PREMISE_TYPES } from "../api/types";
 import { en } from "../i18n/en";
-import { todayIso } from "../lib/dates";
+import { type DateKey, halfEmptyDates } from "../lib/dates";
+import { focusField } from "../lib/forms";
 import type { Filters } from "../lib/search";
+import { DateRangeField } from "./DateRangeField";
 
 interface Props {
   initial: Filters;
@@ -13,6 +15,10 @@ interface Props {
 /** Search filters. Submitting always sets a sort, so an empty search means "show all". */
 export function SearchForm({ initial, onSearch }: Props) {
   const [values, setValues] = useState<Filters>(initial);
+  // A link can carry a single date, so the check also runs on the initial values.
+  const [missing, setMissing] = useState<DateKey[]>(() =>
+    halfEmptyDates(initial.date_from, initial.date_to),
+  );
   const t = en.search;
 
   const bind = (key: keyof Filters) => ({
@@ -20,8 +26,21 @@ export function SearchForm({ initial, onSearch }: Props) {
     onChange: (e: { target: { value: string } }) => setValues({ ...values, [key]: e.target.value }),
   });
 
-  function submit(e: FormEvent) {
+  function changeDate(key: DateKey, value: string) {
+    const next = { ...values, [key]: value };
+    setValues(next);
+    // Clear a shown error once it is fixed. A new one appears only on submit.
+    if (halfEmptyDates(next.date_from, next.date_to).length === 0) setMissing([]);
+  }
+
+  function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    const empty = halfEmptyDates(values.date_from, values.date_to);
+    setMissing(empty);
+    if (empty[0]) {
+      focusField(e.currentTarget, empty[0]);
+      return;
+    }
     const filters: Filters = { sort: "created_at", order: "desc" };
     for (const [key, value] of Object.entries(values)) {
       if (value?.trim()) filters[key as keyof Filters] = value.trim();
@@ -66,14 +85,12 @@ export function SearchForm({ initial, onSearch }: Props) {
         {t.areaMin}
         <input type="number" min="0" step="any" {...bind("area_min")} />
       </label>
-      <label>
-        {t.dateFrom}
-        <input type="date" min={todayIso()} {...bind("date_from")} />
-      </label>
-      <label>
-        {t.dateTo}
-        <input type="date" min={values.date_from || todayIso()} {...bind("date_to")} />
-      </label>
+      <DateRangeField
+        from={values.date_from ?? ""}
+        to={values.date_to ?? ""}
+        missing={missing}
+        onChange={changeDate}
+      />
       <label>
         {t.sort}
         <select
