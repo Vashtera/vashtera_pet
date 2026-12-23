@@ -310,8 +310,6 @@ class PremiseService:
                 given `premise_id` exists.
             HTTPException: With status 403 (FORBIDDEN) if the premise belongs
                 to a different landlord than `user_id`.
-            HTTPException: With status 422 (UNPROCESSABLE CONTENT) if the
-                premise type is invalid.
         """
         premise = await self.session.get_premise_by_id(premise_id)
         if not premise:
@@ -332,12 +330,6 @@ class PremiseService:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="You are not a landlord of this premise",
-            )
-
-        if status.HTTP_422_UNPROCESSABLE_CONTENT:
-            raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-                detail="Invalid premise type",
             )
 
         await self.session.update_premise_by_id(premise_id, premise_data)
