@@ -23,7 +23,8 @@ class FullAddressResponse(ShortAddressResponse):
 
 
 class AddressCreate(FullAddressResponse):
-    pass
+    # Required: the DB column is NOT NULL.
+    house_number: int
 
 
 class LandlordResponse(ORMBase):

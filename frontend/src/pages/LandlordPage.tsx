@@ -52,7 +52,7 @@ export function LandlordPage() {
               street: form.street,
               city: form.city,
               district: form.district,
-              house_number: form.house_number ? Number(form.house_number) : null,
+              house_number: Number(form.house_number),
             },
             features: {
               area: Number(form.area),
@@ -127,7 +127,7 @@ export function LandlordPage() {
         </label>
         <label>
           {t.houseNumber}
-          <input type="number" min="1" {...field("house_number")} />
+          <input type="number" min="1" required {...field("house_number")} />
         </label>
         <label>
           {en.search.areaMin.replace(" from", "")}

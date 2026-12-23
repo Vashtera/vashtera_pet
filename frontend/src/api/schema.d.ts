@@ -707,7 +707,7 @@ export interface components {
             /** District */
             district: string;
             /** House Number */
-            house_number: number | null;
+            house_number: number;
         };
         /** Body_add_premise_photo_api_premises__premise_id__photos_post */
         Body_add_premise_photo_api_premises__premise_id__photos_post: {

@@ -11,6 +11,7 @@ from main import app
 from tests.helpers import (
     create_premise,
     hold,
+    premise_payload,
     register_and_login,
     top_up,
 )
@@ -351,3 +352,20 @@ async def test_delete_premise_with_bookings_is_rejected(client, db_session):
 
     assert resp.status_code == 409, resp.text
     assert (await client.get(f"/api/premises/{p.a}")).status_code == 200
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("missing", ["null", "absent", "empty"])
+async def test_create_premise_requires_house_number(client: AsyncClient, missing: str):
+    """No house number is a 422 on that field, not a NOT NULL error from the DB."""
+    landlord = await register_and_login(client, "landlord")
+    payload = premise_payload()
+    if missing == "absent":
+        del payload["address"]["house_number"]
+    else:
+        payload["address"]["house_number"] = None if missing == "null" else ""
+
+    resp = await client.post("/api/premises/new", json=payload, headers=landlord)
+
+    assert resp.status_code == 422, resp.text
+    assert resp.json()["detail"][0]["loc"] == ["body", "address", "house_number"]
