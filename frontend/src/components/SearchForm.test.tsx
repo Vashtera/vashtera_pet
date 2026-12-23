@@ -1,8 +1,9 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { en } from "../i18n/en";
 import type { Filters } from "../lib/search";
+import { dateField, dayButton, pickDays } from "../test-calendar";
 import { SearchForm } from "./SearchForm";
 
 function setup(initial: Filters = {}) {
@@ -10,16 +11,20 @@ function setup(initial: Filters = {}) {
   render(<SearchForm initial={initial} onSearch={onSearch} />);
   return {
     onSearch,
-    checkIn: screen.getByLabelText(en.dates.checkIn),
-    checkOut: screen.getByLabelText(en.dates.checkOut),
     search: () => fireEvent.click(screen.getByRole("button", { name: en.search.submit })),
   };
 }
 
-const setDate = (input: HTMLElement, value: string) =>
-  fireEvent.change(input, { target: { value } });
-
 describe("SearchForm dates", () => {
+  // The calendar opens on the current month and refuses past days.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2999, 0, 5));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it("searches without dates", () => {
     const { onSearch, search } = setup();
     search();
@@ -27,57 +32,72 @@ describe("SearchForm dates", () => {
   });
 
   it("searches with both dates", () => {
-    const { onSearch, checkIn, checkOut, search } = setup();
-    setDate(checkIn, "2999-01-10");
-    setDate(checkOut, "2999-01-12");
+    const { onSearch, search } = setup();
+    pickDays("2999-01-10", "2999-01-12");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(dateField()).toHaveValue("10 Jan – 12 Jan");
     search();
     expect(onSearch).toHaveBeenCalledWith(
       expect.objectContaining({ date_from: "2999-01-10", date_to: "2999-01-12" }),
     );
   });
 
-  it("blocks the search and marks check-out when only check-in is filled", () => {
-    const { onSearch, checkIn, checkOut, search } = setup();
-    setDate(checkIn, "2999-01-10");
+  it("blocks the search and asks for check-out when only check-in is picked", () => {
+    const { onSearch, search } = setup();
+    pickDays("2999-01-10");
     search();
     expect(onSearch).not.toHaveBeenCalled();
     expect(screen.getByRole("alert")).toHaveTextContent(en.dates.missing.date_to);
-    expect(checkOut).toBeInvalid();
-    expect(checkOut).toHaveFocus();
-    expect(checkIn).toBeValid();
+    expect(dateField()).toBeInvalid();
+    expect(dateField()).toHaveFocus();
   });
 
-  it("blocks the search and marks check-in when only check-out is filled", () => {
-    const { onSearch, checkIn, checkOut, search } = setup();
-    setDate(checkOut, "2999-01-12");
+  it("blocks the search and asks for check-in when a link has only check-out", () => {
+    const { onSearch, search } = setup({ date_to: "2999-01-12" });
     search();
     expect(onSearch).not.toHaveBeenCalled();
     expect(screen.getByRole("alert")).toHaveTextContent(en.dates.missing.date_from);
-    expect(checkIn).toBeInvalid();
-    expect(checkIn).toHaveFocus();
+    expect(dateField()).toBeInvalid();
+    expect(dateField()).toHaveFocus();
   });
 
   it.each([
-    ["filling the empty date", "checkOut", "2999-01-12"],
-    ["clearing the other date", "checkIn", ""],
-  ] as const)("removes the error after %s", (_name, field, value) => {
-    const form = setup();
-    setDate(form.checkIn, "2999-01-10");
-    form.search();
-    setDate(form[field], value);
+    ["picking the other date", () => pickDays("2999-01-12")],
+    ["clearing the dates", () => fireEvent.click(screen.getByText(en.dates.clear))],
+  ])("removes the error after %s", (_name, fix) => {
+    const { onSearch, search } = setup();
+    pickDays("2999-01-10");
+    search();
+    pickDays();
+    fix();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-    form.search();
-    expect(form.onSearch).toHaveBeenCalledOnce();
+    search();
+    expect(onSearch).toHaveBeenCalledOnce();
   });
 
   it("shows the error at once when a link carries only one date", () => {
-    const { checkOut } = setup({ date_from: "2999-01-10" });
-    expect(checkOut).toBeInvalid();
+    setup({ date_from: "2999-01-10" });
+    expect(dateField()).toBeInvalid();
   });
 
-  it("does not offer a check-out on the check-in day", () => {
-    const { checkIn, checkOut } = setup();
-    setDate(checkIn, "2999-01-31");
-    expect(checkOut).toHaveAttribute("min", "2999-02-01");
+  it("offers neither past days nor a check-out on the check-in day", () => {
+    setup();
+    pickDays();
+    expect(dayButton("2999-01-04")).toBeDisabled();
+    pickDays("2999-01-10");
+    // The focused day stays focusable, so it is marked with aria-disabled.
+    expect(dayButton("2999-01-10")).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(dayButton("2999-01-10"));
+    expect(dateField()).toHaveValue("10 Jan – Check-out");
+  });
+
+  it("opens from the keyboard and closes with Escape", () => {
+    setup();
+    fireEvent.keyDown(dateField(), { key: "Enter" });
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(document.activeElement).toBe(dayButton("2999-01-05"));
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(dateField()).toHaveFocus();
   });
 });

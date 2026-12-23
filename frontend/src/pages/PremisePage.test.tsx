@@ -8,6 +8,7 @@ const get = vi.fn();
 vi.mock("../api/client", () => ({ api: { GET: (...a: unknown[]) => get(...a) } }));
 
 import { en } from "../i18n/en";
+import { dateField, pickDays } from "../test-calendar";
 import { PremisePage } from "./PremisePage";
 
 const premise = {
@@ -42,15 +43,8 @@ async function openPage(extra: ReactNode = null) {
     </QueryClientProvider>,
   );
   const button = await screen.findByRole("button", { name: en.premise.book });
-  return {
-    book: () => fireEvent.click(button),
-    checkIn: screen.getByLabelText(en.dates.checkIn),
-    checkOut: screen.getByLabelText(en.dates.checkOut),
-  };
+  return { book: () => fireEvent.click(button) };
 }
-
-const setDate = (input: HTMLElement, value: string) =>
-  fireEvent.change(input, { target: { value } });
 
 describe("PremisePage views", () => {
   afterEach(() => focusManager.setFocused(undefined));
@@ -91,28 +85,39 @@ describe("PremisePage booking dates", () => {
     );
   });
 
-  it("marks both dates when none is filled", async () => {
-    const { book, checkIn, checkOut } = await openPage();
-    book();
-    expect(screen.getByRole("alert")).toHaveTextContent(en.dates.missingBoth);
-    expect(checkIn).toBeInvalid();
-    expect(checkOut).toBeInvalid();
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
-  it("keeps the other date marked after one is filled", async () => {
-    const { book, checkIn, checkOut } = await openPage();
+  // Only Date is faked, after the page has loaded, so async queries still run.
+  async function openInJanuary() {
+    const page = await openPage();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2999, 0, 5));
+    return page;
+  }
+
+  it("marks the field when no date is picked", async () => {
+    const { book } = await openInJanuary();
     book();
-    setDate(checkIn, "2999-01-10");
-    expect(checkIn).toBeValid();
-    expect(checkOut).toBeInvalid();
+    expect(screen.getByRole("alert")).toHaveTextContent(en.dates.missingBoth);
+    expect(dateField()).toBeInvalid();
+    expect(dateField()).toHaveFocus();
+  });
+
+  it("keeps the field marked after one date is picked", async () => {
+    const { book } = await openInJanuary();
+    book();
+    pickDays("2999-01-10");
+    expect(dateField()).toBeInvalid();
     expect(screen.getByRole("alert")).toHaveTextContent(en.dates.missing.date_to);
   });
 
   it("continues to booking with both dates", async () => {
-    const { book, checkIn, checkOut } = await openPage();
-    setDate(checkIn, "2999-01-10");
-    setDate(checkOut, "2999-01-12");
+    const { book } = await openInJanuary();
+    pickDays("2999-01-10", "2999-01-12");
     book();
+    vi.useRealTimers();
     expect(
       await screen.findByText("sign-in /book?premise=p1&from=2999-01-10&to=2999-01-12"),
     ).toBeInTheDocument();

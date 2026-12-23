@@ -45,10 +45,10 @@ export function PremisePage() {
   const nights = nightsBetween(from, to);
   const validDates = nights > 0 && from >= todayIso();
 
-  function changeDate(key: DateKey, value: string) {
-    if (key === "date_from") setFrom(value);
-    else setTo(value);
-    if (value) setMissing(missing.filter((k) => k !== key));
+  function changeDates(nextFrom: string, nextTo: string) {
+    setFrom(nextFrom);
+    setTo(nextTo);
+    setMissing(missing.filter((key) => !(key === "date_from" ? nextFrom : nextTo)));
   }
 
   function book() {
@@ -97,7 +97,7 @@ export function PremisePage() {
             if (empty[0]) {
               // The fields must be on screen before one of them can take focus.
               flushSync(() => setOpen(true));
-              focusField(form, empty[0]);
+              focusField(form, "dates");
             } else if (validDates) book();
           }}
         >
@@ -108,7 +108,7 @@ export function PremisePage() {
             <span className="muted">{en.common.perNight}</span>
           </p>
           <div className="booking-fields">
-            <DateRangeField from={from} to={to} missing={missing} onChange={changeDate} />
+            <DateRangeField from={from} to={to} missing={missing} onChange={changeDates} />
             {nights > 0 && (
               <p className="muted">
                 {nights} {nights === 1 ? en.common.night : en.common.nights}

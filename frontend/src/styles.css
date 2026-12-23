@@ -122,7 +122,7 @@ a {
   text-decoration: underline;
 }
 
-button,
+button:where(:not([class^="rdp-"])),
 .button {
   display: inline-flex;
   align-items: center;
@@ -140,7 +140,7 @@ button,
   padding: 0.55rem 1.3rem;
   min-height: 2.75rem;
 }
-button:hover:not(:disabled),
+button:where(:not([class^="rdp-"])):hover:not(:disabled),
 .button:hover {
   background: var(--primary-hover);
 }
@@ -236,44 +236,78 @@ input[aria-invalid="true"] {
   border-top: 1px solid var(--border);
 }
 
-/* Check-in and check-out share one border, so they read as one control. */
+/* One field for the whole stay, with its calendar below it. */
 .date-range {
+  position: relative;
   min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-.date-range-inputs {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
 }
 .date-range input {
   width: 100%;
   min-width: 0;
-}
-.date-range label:first-child input {
-  border-start-end-radius: 0;
-  border-end-end-radius: 0;
-}
-.date-range label:last-child input {
-  border-start-start-radius: 0;
-  border-end-start-radius: 0;
-  margin-inline-start: -1px;
-  width: calc(100% + 1px);
-}
-.date-range input[aria-invalid="true"] {
-  position: relative;
+  cursor: pointer;
+  text-overflow: ellipsis;
 }
 .date-range .error {
   margin: 0.3rem 0 0;
   font-size: 0.9rem;
 }
-.two-col .date-range {
-  margin-bottom: 0.8rem;
+.calendar .rdp-root {
+  --rdp-accent-color: var(--primary);
+  --rdp-accent-background-color: var(--tint);
+  --rdp-today-color: var(--primary);
+  --rdp-day-width: 2.6rem;
+  --rdp-day-height: 2.5rem;
+  --rdp-day_button-width: 2.4rem;
+  --rdp-day_button-height: 2.4rem;
 }
-@media (min-width: 480px) {
-  .form-grid .date-range {
-    grid-column: span 2;
+.calendar {
+  position: absolute;
+  top: calc(100% + 0.4rem);
+  left: 0;
+  z-index: 30;
+  width: max-content;
+  max-height: calc(100dvh - 4rem);
+  overflow: auto;
+  padding: 1rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  scroll-margin-bottom: 3rem;
+}
+/* Room to scroll, so a calendar at the end of a page clears the demo badge. */
+@media (min-width: 701px) {
+  .date-range:has(.calendar)::after {
+    content: "";
+    position: absolute;
+    top: 100%;
+    width: 1px;
+    height: 29rem;
+  }
+}
+.calendar-hint {
+  margin: 0 0 0.5rem;
+  font-weight: 600;
+}
+.calendar-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 0.6rem;
+}
+/* Small screens: a sheet above the demo badge, with the page dimmed. */
+@media (max-width: 700px) {
+  .calendar {
+    position: fixed;
+    inset: auto 0 2rem;
+    width: auto;
+    border-radius: var(--radius) var(--radius) 0 0;
+    box-shadow: 0 0 0 100vmax rgb(23 50 56 / 0.45);
+    display: grid;
+    justify-items: center;
+  }
+  .calendar-actions {
+    justify-self: stretch;
   }
 }
 .visually-hidden {
@@ -380,9 +414,6 @@ input[aria-invalid="true"] {
 .search-bar > * {
   grid-column: 1 / -1;
 }
-.search-bar .date-range label:last-child input {
-  width: calc(100% + 1px);
-}
 .search-bar > button {
   align-self: end;
 }
@@ -434,7 +465,7 @@ button.more:hover:not(:disabled) {
 }
 @media (min-width: 860px) {
   .search-bar {
-    grid-template-columns: minmax(0, 1.2fr) minmax(0, 2fr) auto auto;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto auto;
     align-items: start;
     border-radius: 36px;
     padding: 0.8rem 0.8rem 0.8rem 1.4rem;
@@ -835,7 +866,8 @@ button.thumb[aria-pressed="true"] {
     bottom: auto;
     grid-template-columns: 1fr;
     gap: 0.6rem;
-    max-height: calc(100dvh - 4rem);
+    max-height: none;
+    overflow: visible;
     padding: 1.25rem;
     border: 1px solid var(--border);
     border-radius: var(--radius);

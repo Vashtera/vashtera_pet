@@ -25,13 +25,16 @@ export function formatDate(iso: string): string {
   return dateParts(iso, { day: "numeric", month: "short", year: "numeric" });
 }
 
-const shortDate = (iso: string) => dateParts(iso, { day: "numeric", month: "short" });
+/** "12 Jan" */
+export function formatShortDate(iso: string): string {
+  return dateParts(iso, { day: "numeric", month: "short" });
+}
 
 /** "12–15 Jan", or "30 Jan–2 Feb" across months. */
 function shortRange(from: string, to: string): string {
-  const end = shortDate(to);
+  const end = formatShortDate(to);
   const sameMonth = from.slice(0, 7) === to.slice(0, 7);
-  return `${sameMonth ? dateParts(from, { day: "numeric" }) : shortDate(from)}–${end}`;
+  return `${sameMonth ? dateParts(from, { day: "numeric" }) : formatShortDate(from)}–${end}`;
 }
 
 /** A title built from the data: premises have no title of their own. */
@@ -66,8 +69,8 @@ export function describeSearch(filters: Filters): string[] {
   if (city) parts.push(city);
 
   if (date_from && date_to) parts.push(shortRange(date_from, date_to));
-  else if (date_from) parts.push(t.fromDate(shortDate(date_from)));
-  else if (date_to) parts.push(t.untilDate(shortDate(date_to)));
+  else if (date_from) parts.push(t.fromDate(formatShortDate(date_from)));
+  else if (date_to) parts.push(t.untilDate(formatShortDate(date_to)));
 
   const min = price_min && Number(price_min) !== 0 ? formatPrice(price_min) : "";
   const max = price_max ? formatPrice(price_max) : "";
@@ -82,7 +85,7 @@ export function describeSearch(filters: Filters): string[] {
   if (rooms_min && Number(rooms_min) !== 0) parts.push(t.rooms(rooms_min));
   if (area_min && Number(area_min) !== 0) parts.push(t.area(area_min));
   if (sort === "price") {
-    parts.push(`${t.sortPrice}: ${(order === "asc" ? t.orderAsc : t.orderDesc).toLowerCase()}`);
+    parts.push(order === "asc" ? t.sortPriceAsc : t.sortPriceDesc);
   }
   return parts;
 }

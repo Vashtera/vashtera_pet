@@ -39,11 +39,10 @@ export function SearchForm({ initial, onSearch, showSort = false }: Props) {
     onChange: (e: { target: { value: string } }) => setValues({ ...values, [key]: e.target.value }),
   });
 
-  function changeDate(key: DateKey, value: string) {
-    const next = { ...values, [key]: value };
-    setValues(next);
+  function changeDates(date_from: string, date_to: string) {
+    setValues({ ...values, date_from, date_to });
     // Clear a shown error once it is fixed. A new one appears only on submit.
-    if (halfEmptyDates(next.date_from, next.date_to).length === 0) setMissing([]);
+    if (halfEmptyDates(date_from, date_to).length === 0) setMissing([]);
   }
 
   function submit(e: FormEvent<HTMLFormElement>) {
@@ -51,7 +50,7 @@ export function SearchForm({ initial, onSearch, showSort = false }: Props) {
     const empty = halfEmptyDates(values.date_from, values.date_to);
     setMissing(empty);
     if (empty[0]) {
-      focusField(e.currentTarget, empty[0]);
+      focusField(e.currentTarget, "dates");
       return;
     }
     const filters: Filters = { sort: "created_at", order: "desc" };
@@ -74,12 +73,8 @@ export function SearchForm({ initial, onSearch, showSort = false }: Props) {
         }}
       >
         <option value="created_at:desc">{t.sortNewest}</option>
-        <option value="price:asc">
-          {t.sortPrice} ({t.orderAsc})
-        </option>
-        <option value="price:desc">
-          {t.sortPrice} ({t.orderDesc})
-        </option>
+        <option value="price:asc">{t.sortPriceAsc}</option>
+        <option value="price:desc">{t.sortPriceDesc}</option>
       </select>
     </label>
   );
@@ -101,7 +96,7 @@ export function SearchForm({ initial, onSearch, showSort = false }: Props) {
           from={values.date_from ?? ""}
           to={values.date_to ?? ""}
           missing={missing}
-          onChange={changeDate}
+          onChange={changeDates}
         />
         <button
           type="button"
