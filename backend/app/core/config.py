@@ -22,6 +22,8 @@ class Settings(BaseSettings):
     algorithm: str = "HS256"
     access_token_expire_minutes: int = 30
 
+    reset_token_expire_minutes: int = 60
+
     # How long a pending booking (hold) blocks the dates before it expires.
     booking_hold_minutes: int = 15
     # How many unexpired holds one renter may have at the same time.
@@ -34,7 +36,7 @@ class Settings(BaseSettings):
 
     # Send the auth cookie only over HTTPS. Must be true in production;
     # false for local development over plain http.
-    # TODO Change to True when I will. deploy to server only by myself
+    # TODO Change to True when I will deploy to server only by myself
     cookie_secure: bool = False
 
 
