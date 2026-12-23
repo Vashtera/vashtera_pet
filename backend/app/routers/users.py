@@ -10,10 +10,10 @@ from auth import (
 from core.config import settings
 from database import get_db
 from dependencies.rate_limit import limit_forgot_password
-from fastapi import APIRouter, BackgroundTasks, Depends, Response, status
+from fastapi import APIRouter, BackgroundTasks, Depends, Response, UploadFile, status
 from fastapi.security import OAuth2PasswordRequestForm
 from routers.bookings import get_booking_service
-from routers.premises import get_premise_service
+from routers.premises import get_photo_service, get_premise_service
 from schemas.bookings_scheme import BookingResponse
 from schemas.premises_scheme import PremiseResponse, ShortPremiseResponse
 from schemas.users_scheme import (
@@ -26,6 +26,7 @@ from schemas.users_scheme import (
     UserTopUpBalance,
 )
 from services.bookings_service import BookingService
+from services.photos_service import PhotoService
 from services.premises_service import PremiseService
 from services.users_service import UserService
 
@@ -139,6 +140,24 @@ async def read_me(user: CurrentUser):
     return user
 
 
+@router.put("/me/avatar", response_model=UserPrivate, status_code=status.HTTP_200_OK)
+async def set_avatar(
+    file: UploadFile,
+    user: CurrentUser,
+    photos: PhotoService = Depends(get_photo_service),
+):
+    """Save a new avatar (JPEG, PNG or WebP) for the current user."""
+    return await photos.set_avatar(user.id, file)
+
+
+@router.delete("/me/avatar", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_avatar(
+    user: CurrentUser, photos: PhotoService = Depends(get_photo_service)
+):
+    """Remove the avatar of the current user."""
+    await photos.delete_avatar(user.id)
+
+
 @router.post(
     "/forgot-password",
     status_code=status.HTTP_202_ACCEPTED,
@@ -147,7 +166,7 @@ async def read_me(user: CurrentUser):
 async def forgot_password(
     request_data: ForgotPasswordRequest,
     background_tasks: BackgroundTasks,
-    db: BookingService = Depends(get_user_service),
+    db: UserService = Depends(get_user_service),
 ):
     return await db.forgot_password(request_data, background_tasks)
 
@@ -155,7 +174,7 @@ async def forgot_password(
 @router.post("/reset-password", status_code=status.HTTP_200_OK)
 async def reset_password(
     request_data: ResetPasswordRequest,
-    db: BookingService = Depends(get_user_service),
+    db: UserService = Depends(get_user_service),
 ):
     return await db.reset_password(request_data)
 
@@ -164,7 +183,7 @@ async def reset_password(
 async def change_password(
     password_data: ChangePasswordRequest,
     current_user: CurrentUser,
-    db: BookingService = Depends(get_user_service),
+    db: UserService = Depends(get_user_service),
 ):
     return await db.change_password(current_user, password_data)
 

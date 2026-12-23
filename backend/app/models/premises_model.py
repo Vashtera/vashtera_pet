@@ -5,6 +5,7 @@ from decimal import Decimal
 from database import Base
 from sqlalchemy import DECIMAL, TEXT, DateTime, ForeignKey, Numeric, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
+from utils.s3_utils import PREMISE_PHOTOS, public_url
 
 
 class Premise(Base):
@@ -51,6 +52,13 @@ class Premise(Base):
         String,
         nullable=False,
     )
+    # The first photo is the cover.
+    photos: Mapped[list["PremisePhoto"]] = relationship(
+        back_populates="premise",
+        order_by="PremisePhoto.position",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
 
 
 class PremiseAddress(Base):
@@ -68,9 +76,31 @@ class PremiseFeature(Base):
     __tablename__ = "premise_feature"
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
-    image: Mapped[str | None] = mapped_column(nullable=True)
     floor: Mapped[int | None] = mapped_column(nullable=True, default=1)
     rooms: Mapped[int | None] = mapped_column(nullable=True)
     area: Mapped[float] = mapped_column(DECIMAL(10, 2), nullable=False)
     price: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=Decimal(0))
     premise: Mapped["Premise"] = relationship(back_populates="feature")
+
+
+class PremisePhoto(Base):
+    """A photo stored in S3 under ``premise_photos/<file_name>``."""
+
+    __tablename__ = "premise_photos"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    premise_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("premises.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    file_name: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
+    position: Mapped[int] = mapped_column(nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(UTC),
+        nullable=False,
+    )
+    premise: Mapped["Premise"] = relationship(back_populates="photos")
+
+    @property
+    def url(self) -> str:
+        return public_url(PREMISE_PHOTOS, self.file_name)

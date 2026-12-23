@@ -6,6 +6,7 @@ import { api } from "../api/client";
 import { ApiError, unwrap } from "../api/errors";
 import { DateRangeField } from "../components/DateRangeField";
 import { ErrorText } from "../components/ErrorText";
+import { Gallery } from "../components/Gallery";
 import { en } from "../i18n/en";
 import { useMe } from "../lib/auth";
 import { type DateKey, emptyDates, nightsBetween, todayIso } from "../lib/dates";
@@ -39,7 +40,6 @@ export function PremisePage() {
   const nights = nightsBetween(from, to);
   const validDates = nights > 0 && from >= todayIso();
   const type = en.premiseTypes[p.premise_type as keyof typeof en.premiseTypes] ?? p.premise_type;
-  const hasImage = !!p.feature.image && /^https?:\/\//.test(p.feature.image);
 
   function changeDate(key: DateKey, value: string) {
     if (key === "date_from") setFrom(value);
@@ -60,7 +60,7 @@ export function PremisePage() {
       </h1>
       <div className="two-col">
         <div>
-          {hasImage && <img className="photo" src={p.feature.image ?? ""} alt="" />}
+          <Gallery photos={p.photos} />
           <p>
             {p.address.district}, {p.address.street} {p.address.house_number ?? ""}
           </p>

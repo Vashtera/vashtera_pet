@@ -50,6 +50,7 @@ class PremiseRepo:
                 selectinload(Premise.landlord),
                 selectinload(Premise.address),
                 selectinload(Premise.feature),
+                selectinload(Premise.photos),
             )
         )
         result = await self.session.execute(stmt)
@@ -125,6 +126,7 @@ class PremiseRepo:
             base.options(
                 selectinload(Premise.address),
                 selectinload(Premise.feature),
+                selectinload(Premise.photos),
             )
             # Premise.id as a tie-breaker keeps pages stable when sort values repeat.
             .order_by(order, Premise.id)
@@ -142,6 +144,7 @@ class PremiseRepo:
             .options(
                 selectinload(Premise.address),
                 selectinload(Premise.feature),
+                selectinload(Premise.photos),
             )
             .order_by(Premise.created_at.desc())
         )
@@ -160,7 +163,7 @@ class PremiseRepo:
 
         Args:
             address: schema containing street, city, district, and house_number for create
-            features: schema containing an optional `image`, an optional `floor`, `area`, `rooms`, and `price`
+            features: schema containing an optional `floor`, `area`, `rooms`, and `price`
             landlord: the ID of the user we want to retrieve
             premise_data: schema containing `premise_type` with Literal list of types, an optional `description` and `contact_number`
 
@@ -189,7 +192,7 @@ class PremiseRepo:
             await self.session.rollback()
             raise
 
-    async def delete_premise_by_id(self, premise_id: UUID) -> None:
+    async def delete_premise_by_id(self, premise_id: UUID) -> list[str]:
         """
         Delete premise by id
 
@@ -197,12 +200,25 @@ class PremiseRepo:
             premise_id: UUID, the ID of the premise we want to retrieve for delete only
 
         Returns:
-            None
+            File names of the deleted photos, to remove them from S3
         """
-        premise = await self.get_premise_by_id(premise_id)
+        # The lock stops a parallel upload from adding a photo after we read them.
+        stmt = (
+            select(Premise)
+            .where(Premise.id == premise_id)
+            .options(selectinload(Premise.photos))
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
         try:
+            premise = (await self.session.execute(stmt)).scalar_one_or_none()
+            if premise is None:  # deleted by a parallel request
+                await self.session.rollback()
+                return []
+            file_names = [photo.file_name for photo in premise.photos]
             await self.session.delete(premise)
             await self.session.commit()
+            return file_names
         except Exception:
             # For example a foreign key violation: a booking still points here.
             await self.session.rollback()

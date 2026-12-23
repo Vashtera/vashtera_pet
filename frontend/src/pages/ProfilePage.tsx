@@ -1,5 +1,6 @@
 import { Link } from "react-router";
 
+import { AvatarEditor } from "../components/AvatarEditor";
 import { en } from "../i18n/en";
 import { useMe } from "../lib/auth";
 
@@ -12,6 +13,7 @@ export function ProfilePage() {
   return (
     <section className="card profile">
       <h1>{t.title}</h1>
+      <AvatarEditor me={me} />
       <dl className="summary">
         <dt>{en.auth.username}</dt>
         <dd>{me.username}</dd>

@@ -33,7 +33,6 @@ class LandlordResponse(ORMBase):
 
 
 class FeatureResponse(ORMBase):
-    image: str | None = None
     floor: int | None
     area: float
     rooms: int
@@ -43,6 +42,11 @@ class FeatureResponse(ORMBase):
 
 class FeatureCreate(FeatureResponse):
     pass
+
+
+class PremisePhotoResponse(ORMBase):
+    id: UUID
+    url: str
 
 
 class PremiseResponse(ORMBase):
@@ -57,6 +61,8 @@ class PremiseResponse(ORMBase):
     landlord: LandlordResponse
     premise_type: str
     feature: FeatureResponse
+    # In display order: the first one is the cover.
+    photos: list[PremisePhotoResponse] = []
 
 
 class ShortPremiseResponse(ORMBase):
@@ -67,6 +73,8 @@ class ShortPremiseResponse(ORMBase):
     premise_type: str
     feature: FeatureResponse
     address: ShortAddressResponse
+    # In display order: the first one is the cover.
+    photos: list[PremisePhotoResponse] = []
 
 
 class SetPremiseInCache(PremiseResponse):

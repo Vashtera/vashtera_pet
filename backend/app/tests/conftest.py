@@ -19,6 +19,10 @@ os.environ["SECRET_KEY"] = "test-secret-key-for-testing-only"
 os.environ["SCHEDULER_ENABLED"] = "false"
 # Settings require a bucket name; tests never talk to the real one.
 os.environ["S3_BUCKET_NAME"] = "test-bucket"
+os.environ["S3_REGION"] = "eu-north-1"
+os.environ["S3_ACCESS_KEY_ID"] = "test"
+os.environ["S3_SECRET_ACCESS_KEY"] = "test"
+os.environ["S3_ENDPOINT_URL"] = "http://127.0.0.1:1"  # nothing listens on port 1
 from urllib.parse import urlparse
 
 import pytest
@@ -30,6 +34,8 @@ from main import app
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
+from tests.fake_s3 import FakeS3Client
+from utils.s3_utils import S3Storage, get_storage
 
 
 @pytest.fixture(scope="session")
@@ -131,3 +137,13 @@ async def test_cache():
     yield cache
     await cache.redis.flushdb()
     await cache.close()
+
+
+@pytest.fixture(autouse=True)
+def fake_s3() -> FakeS3Client:
+    """Replace the boto3 client with an in-memory one for every test."""
+    client = FakeS3Client()
+    storage = S3Storage()
+    storage._client = client
+    app.dependency_overrides[get_storage] = lambda: storage
+    return client

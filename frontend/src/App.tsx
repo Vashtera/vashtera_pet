@@ -10,6 +10,7 @@ import { LandlordPage } from "./pages/LandlordPage";
 import { MyBookingsPage } from "./pages/MyBookingsPage";
 import { ChangePasswordPage, ForgotPasswordPage, ResetPasswordPage } from "./pages/PasswordPages";
 import { PremisePage } from "./pages/PremisePage";
+import { PremisePhotosPage } from "./pages/PremisePhotosPage";
 import { ProfilePage } from "./pages/ProfilePage";
 import { SignInPage, SignUpPage } from "./pages/AuthPages";
 import { TopUpPage } from "./pages/TopUpPage";
@@ -31,6 +32,7 @@ export function App() {
         <Route path="bookings/:id" element={guard(<BookingPage />)} />
         <Route path="my/bookings" element={guard(<MyBookingsPage />)} />
         <Route path="landlord" element={guard(<LandlordPage />)} />
+        <Route path="landlord/premises/:id/photos" element={guard(<PremisePhotosPage />)} />
         <Route path="top-up" element={guard(<TopUpPage />)} />
         <Route path="*" element={<p>{en.notFound}</p>} />
       </Route>

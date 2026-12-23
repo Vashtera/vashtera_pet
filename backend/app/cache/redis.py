@@ -60,7 +60,9 @@ class RedisCacheBackend:
             return []
         return [json.loads(item) for item in raw_data]
 
-    async def _push_unique(self, key: str, item: str) -> None:
+    async def _push_unique(
+        self, key: str, item: str, outdated: Sequence[str] = ()
+    ) -> None:
         """Move ``item`` to the top of the list, keeping only the last 5 entries.
 
         All three commands run in one MULTI/EXEC transaction, so no other
@@ -71,6 +73,8 @@ class RedisCacheBackend:
                 self.redis.pipeline(transaction=True) as pipe
             ):  # sending multiple Redis commands in one round-trip instead of a separate request for each.
                 pipe.lrem(key, 0, item)  # remove all duplicates, if they exist
+                for old_item in outdated:
+                    pipe.lrem(key, 0, old_item)
                 pipe.lpush(
                     key, item
                 )  # insert all the specified values at the head of the list stored at key
@@ -119,7 +123,15 @@ class RedisCacheBackend:
     ) -> None:
         """Save a viewed premise at the top of the user's viewing history."""
         key = f"viewing:history:{user_id}"
-        await self._push_unique(key, value.model_dump_json())
+        # Older copies of the same premise may be stored as a different text
+        # (for example after a schema change), so they are found by id.
+        try:
+            stored = await self.redis.lrange(key, 0, -1)
+        except RedisError:
+            logger.warning("Redis unavailable, history not saved: key=%s", key)
+            return
+        outdated = [i for i in stored if json.loads(i).get("id") == str(value.id)]
+        await self._push_unique(key, value.model_dump_json(), outdated)
 
     async def get_viewing_history(self, user_id: UUID) -> list[dict]:
         """Return the user's last viewed premises, newest first."""

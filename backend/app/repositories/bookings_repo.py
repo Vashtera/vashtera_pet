@@ -31,6 +31,7 @@ INACTIVE_STATUSES = (
 # Load the premise with its address and features, for BookingResponse.
 WITH_PREMISE = selectinload(Booking.premise).selectinload(Premise.address)
 WITH_FEATURE = selectinload(Booking.premise).selectinload(Premise.feature)
+WITH_PHOTOS = selectinload(Booking.premise).selectinload(Premise.photos)
 
 
 class BookingRepo:
@@ -50,7 +51,7 @@ class BookingRepo:
         stmt = (
             select(Booking)
             .where(Booking.id == booking_id)
-            .options(WITH_PREMISE, WITH_FEATURE)
+            .options(WITH_PREMISE, WITH_FEATURE, WITH_PHOTOS)
             # populate_existing: re-read the row even if this session already
             # holds the object, so status changes made by UPDATEs are visible.
             # OR Overwrite the fields of the already-loaded object with
@@ -65,7 +66,7 @@ class BookingRepo:
         stmt = (
             select(Booking)
             .where(Booking.renter_id == renter_id)
-            .options(WITH_PREMISE, WITH_FEATURE)
+            .options(WITH_PREMISE, WITH_FEATURE, WITH_PHOTOS)
             .order_by(Booking.created_at.desc())
         )
         result = await self.session.execute(stmt)
@@ -77,7 +78,7 @@ class BookingRepo:
             select(Booking)
             .join(Booking.premise)
             .where(Premise.landlord_id == landlord_id)
-            .options(WITH_PREMISE, WITH_FEATURE)
+            .options(WITH_PREMISE, WITH_FEATURE, WITH_PHOTOS)
             .order_by(Booking.created_at.desc())
         )
         result = await self.session.execute(stmt)

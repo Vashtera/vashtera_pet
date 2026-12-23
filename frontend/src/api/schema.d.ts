@@ -175,6 +175,46 @@ export interface paths {
         patch: operations["update_premise_status_to_archived_api_premises_my_premises__premise_id__archive_patch"];
         trace?: never;
     };
+    "/api/premises/{premise_id}/photos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Premise Photo
+         * @description Add a photo (JPEG, PNG or WebP) to a premise of the current user.
+         */
+        post: operations["add_premise_photo_api_premises__premise_id__photos_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/premises/{premise_id}/photos/{photo_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Premise Photo
+         * @description Delete a photo of a premise of the current user.
+         */
+        delete: operations["delete_premise_photo_api_premises__premise_id__photos__photo_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/users/auth/sign-up": {
         parameters: {
             query?: never;
@@ -295,6 +335,30 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/users/me/avatar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Avatar
+         * @description Save a new avatar (JPEG, PNG or WebP) for the current user.
+         */
+        put: operations["set_avatar_api_users_me_avatar_put"];
+        post?: never;
+        /**
+         * Delete Avatar
+         * @description Remove the avatar of the current user.
+         */
+        delete: operations["delete_avatar_api_users_me_avatar_delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -645,6 +709,11 @@ export interface components {
             /** House Number */
             house_number: number | null;
         };
+        /** Body_add_premise_photo_api_premises__premise_id__photos_post */
+        Body_add_premise_photo_api_premises__premise_id__photos_post: {
+            /** File */
+            file: string;
+        };
         /** Body_create_premise_api_premises_new_post */
         Body_create_premise_api_premises_new_post: {
             address: components["schemas"]["AddressCreate"];
@@ -674,6 +743,11 @@ export interface components {
              * Format: password
              */
             client_secret?: string | null;
+        };
+        /** Body_set_avatar_api_users_me_avatar_put */
+        Body_set_avatar_api_users_me_avatar_put: {
+            /** File */
+            file: string;
         };
         /**
          * BookingCreate
@@ -759,8 +833,6 @@ export interface components {
         };
         /** FeatureCreate */
         FeatureCreate: {
-            /** Image */
-            image?: string | null;
             /** Floor */
             floor: number | null;
             /** Area */
@@ -772,8 +844,6 @@ export interface components {
         };
         /** FeatureResponse */
         FeatureResponse: {
-            /** Image */
-            image?: string | null;
             /** Floor */
             floor: number | null;
             /** Area */
@@ -845,6 +915,16 @@ export interface components {
             /** Offset */
             offset: number;
         };
+        /** PremisePhotoResponse */
+        PremisePhotoResponse: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Url */
+            url: string;
+        };
         /** PremiseResponse */
         PremiseResponse: {
             /**
@@ -873,6 +953,11 @@ export interface components {
             /** Premise Type */
             premise_type: string;
             feature: components["schemas"]["FeatureResponse"];
+            /**
+             * Photos
+             * @default []
+             */
+            photos: components["schemas"]["PremisePhotoResponse"][];
         };
         /** PremiseUpdate */
         PremiseUpdate: {
@@ -920,6 +1005,11 @@ export interface components {
             premise_type: string;
             feature: components["schemas"]["FeatureResponse"];
             address: components["schemas"]["ShortAddressResponse"];
+            /**
+             * Photos
+             * @default []
+             */
+            photos: components["schemas"]["PremisePhotoResponse"][];
         };
         /** Token */
         Token: {
@@ -1272,6 +1362,75 @@ export interface operations {
             };
         };
     };
+    add_premise_photo_api_premises__premise_id__photos_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                premise_id: string;
+            };
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_add_premise_photo_api_premises__premise_id__photos_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PremisePhotoResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_premise_photo_api_premises__premise_id__photos__photo_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                premise_id: string;
+                photo_id: string;
+            };
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     create_user_api_users_auth_sign_up_post: {
         parameters: {
             query?: never;
@@ -1375,6 +1534,70 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["UserPrivate"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_avatar_api_users_me_avatar_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_set_avatar_api_users_me_avatar_put"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserPrivate"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_avatar_api_users_me_avatar_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

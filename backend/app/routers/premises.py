@@ -4,17 +4,20 @@ from uuid import UUID
 from auth import CurrentModerator, CurrentUser, OptionalCurrentUser
 from cache.redis import RedisCacheBackend, get_cache
 from database import get_db
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, Query, UploadFile, status
 from schemas.premises_scheme import (
     AddressCreate,
     FeatureCreate,
     PremiseCreate,
     PremisePage,
+    PremisePhotoResponse,
     PremiseResponse,
     PremiseSearch,
     PremiseUpdate,
 )
+from services.photos_service import PhotoService
 from services.premises_service import PremiseService
+from utils.s3_utils import S3Storage, get_storage
 
 router = APIRouter()
 
@@ -22,17 +25,26 @@ router = APIRouter()
 def get_premise_service(
     session=Depends(get_db),
     cache: RedisCacheBackend = Depends(get_cache),
+    storage: S3Storage = Depends(get_storage),
 ):
     """Provides a `PremiseService` instance as a FastAPI dependency.
 
     Args:
         session: Database session injected via the `get_db` dependency.
         cache: Shared Redis backend injected via the `get_cache` dependency.
+        storage: Shared S3 storage, used to delete the photos of a premise.
 
     Returns:
         PremiseService: Service wrapping the given database session and cache.
     """
-    return PremiseService(session, cache)
+    return PremiseService(session, cache, storage)
+
+
+def get_photo_service(
+    session=Depends(get_db), storage: S3Storage = Depends(get_storage)
+) -> PhotoService:
+    """Provide a `PhotoService` for the current request."""
+    return PhotoService(session, storage)
 
 
 @router.get("", response_model=PremisePage, status_code=status.HTTP_200_OK)
@@ -184,3 +196,31 @@ async def update_premise_status_to_archived(
     db: PremiseService = Depends(get_premise_service),
 ):
     await db.update_premise_status_to_archived(premise_id, current_user.id)
+
+
+@router.post(
+    "/{premise_id}/photos",
+    response_model=PremisePhotoResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def add_premise_photo(
+    premise_id: UUID,
+    file: UploadFile,
+    current_user: CurrentUser,
+    photos: PhotoService = Depends(get_photo_service),
+):
+    """Add a photo (JPEG, PNG or WebP) to a premise of the current user."""
+    return await photos.add_premise_photo(premise_id, current_user.id, file)
+
+
+@router.delete(
+    "/{premise_id}/photos/{photo_id}", status_code=status.HTTP_204_NO_CONTENT
+)
+async def delete_premise_photo(
+    premise_id: UUID,
+    photo_id: UUID,
+    current_user: CurrentUser,
+    photos: PhotoService = Depends(get_photo_service),
+):
+    """Delete a photo of a premise of the current user."""
+    await photos.delete_premise_photo(premise_id, photo_id, current_user.id)

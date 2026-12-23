@@ -40,6 +40,7 @@ class Settings(BaseSettings):
     s3_endpoint_url: str | None = None
 
     max_uploads_bytes: int = 5 * 1024 * 1024
+    max_photos_per_premise: int = 10
 
     # How long a pending booking (hold) blocks the dates before it expires.
     booking_hold_minutes: int = 15

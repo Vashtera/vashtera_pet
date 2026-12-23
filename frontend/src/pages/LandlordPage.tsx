@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
+import { Link } from "react-router";
 
 import { api } from "../api/client";
 import { unwrap } from "../api/errors";
@@ -84,7 +85,12 @@ export function LandlordPage() {
       {premises.data?.length === 0 && <p>{t.noPremises}</p>}
       <div className="grid">
         {premises.data?.map((p) => (
-          <PremiseCard key={p.id} premise={p} />
+          <div key={p.id}>
+            <PremiseCard premise={p} />
+            <Link className="card-action" to={`/landlord/premises/${p.id}/photos`}>
+              {t.managePhotos(p.photos.length)}
+            </Link>
+          </div>
         ))}
       </div>
 

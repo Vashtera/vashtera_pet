@@ -20,7 +20,8 @@ const premise = {
   premise_type: "apartments",
   address: { street: "Main", city: "Aktobe", district: "Center", house_number: 1 },
   landlord: { id: "u1", username: "owner", image_file: null },
-  feature: { image: null, floor: 1, area: 40, rooms: 2, price: "100.00" },
+  feature: { floor: 1, area: 40, rooms: 2, price: "100.00" },
+  photos: [],
 };
 
 function SignInStub() {

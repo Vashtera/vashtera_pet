@@ -4,12 +4,14 @@ from uuid import UUID
 from cache.redis import RedisCacheBackend
 from fastapi import HTTPException, status
 from repositories.bookings_repo import BookingRepo
+from repositories.photos_repo import PhotoRepo
 from repositories.premises_repo import PremiseRepo
 from schemas.premises_scheme import (
     AddressCreate,
     FeatureCreate,
     PremiseCreate,
     PremisePage,
+    PremisePhotoResponse,
     PremiseResponse,
     PremiseSearch,
     PremiseUpdate,
@@ -18,6 +20,7 @@ from schemas.premises_scheme import (
 )
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
+from utils.s3_utils import PREMISE_PHOTOS, S3Storage
 
 logger = logging.getLogger(__name__)
 
@@ -26,8 +29,10 @@ NOT_A_FILTER = {"sort", "order", "limit", "offset"}
 
 
 class PremiseService:
-    def __init__(self, db: AsyncSession, cache: RedisCacheBackend):
-        """Create the repositories and keep the shared Redis backend."""
+    def __init__(self, db: AsyncSession, cache: RedisCacheBackend, storage: S3Storage):
+        """Create the repositories and keep the shared Redis and S3 backends."""
+        self.storage = storage
+        self.photo_repo = PhotoRepo(db)
         self.session = PremiseRepo(db)
         self.booking_repo = BookingRepo(db)
         self.cache = cache
@@ -138,6 +143,7 @@ class PremiseService:
                     # duplicates by comparing the stored text.
                     await self.cache.set_for_viewing_history(user_id, cached)
                     await self.cache.fill_views([cached])
+                    await self._fill_photos([cached])
                     return cached
 
         premise = await self.session.get_premise_by_id(premise_id)
@@ -147,9 +153,9 @@ class PremiseService:
                 detail=f"Premise with id {premise_id} not found",
             )
         if user_id is not None:
-            await self.cache.set_for_viewing_history(
-                user_id, SetPremiseInCache.model_validate(premise)
-            )
+            snapshot = SetPremiseInCache.model_validate(premise)
+            snapshot.photos = []  # always read from the database
+            await self.cache.set_for_viewing_history(user_id, snapshot)
         await self.cache.set_a_view_to_premise(premise_id)
         response = PremiseResponse.model_validate(premise)
         response.views = await self.cache.get_a_views_of_premise(premise_id)
@@ -171,7 +177,19 @@ class PremiseService:
         history = await self.cache.get_viewing_history(user_id)
         items = [PremiseResponse.model_validate(item) for item in history]
         await self.cache.fill_views(items)
+        await self._fill_photos(items)
         return items
+
+    async def _fill_photos(self, premises: list[PremiseResponse]) -> None:
+        """Set the current photos on premises that come from the viewing history.
+
+        The history keeps old copies, and their photos may be deleted by now.
+        """
+        photos = await self.photo_repo.get_photos([p.id for p in premises])
+        for premise in premises:
+            premise.photos = [
+                PremisePhotoResponse.model_validate(p) for p in photos[premise.id]
+            ]
 
     async def create_premise(
         self,
@@ -254,7 +272,7 @@ class PremiseService:
             )
 
         try:
-            await self.session.delete_premise_by_id(premise_id)
+            photo_files = await self.session.delete_premise_by_id(premise_id)
         except IntegrityError:
             # A booking was created between the check above and the delete:
             # the foreign key rejected the delete, same answer as above.
@@ -265,6 +283,7 @@ class PremiseService:
                 status_code=status.HTTP_409_CONFLICT,
                 detail="This premise has bookings and cannot be deleted.",
             )
+        await self.storage.delete(PREMISE_PHOTOS, photo_files)
 
     async def update_premise_by_id(
         self, premise_id: UUID, premise_data: PremiseUpdate, user_id: UUID
