@@ -6,6 +6,7 @@ import { unwrap } from "../api/errors";
 import type { Booking } from "../api/types";
 import { BookingList } from "../components/BookingList";
 import { ErrorText } from "../components/ErrorText";
+import { Empty, Loading } from "../components/States";
 import { en } from "../i18n/en";
 import { ME_KEY } from "../lib/auth";
 import { refundsInFull } from "../lib/booking";
@@ -67,9 +68,19 @@ export function MyBookingsPage() {
   return (
     <section>
       <h1>{t.title}</h1>
-      {bookings.isPending && <p className="muted">{en.common.loading}</p>}
+      {bookings.isPending && <Loading />}
       <ErrorText error={bookings.error ?? cancel.error} />
-      {bookings.data?.length === 0 && <p>{t.empty}</p>}
+      {bookings.data?.length === 0 && (
+        <Empty
+          action={
+            <Link to="/" className="button">
+              {en.search.title}
+            </Link>
+          }
+        >
+          {t.empty}
+        </Empty>
+      )}
       {bookings.data && <BookingList bookings={bookings.data} actions={actions} />}
     </section>
   );

@@ -6,6 +6,7 @@ import { check } from "../api/errors";
 import { ErrorText } from "../components/ErrorText";
 import { en } from "../i18n/en";
 import { ME_KEY, useMe } from "../lib/auth";
+import { formatMoney } from "../lib/format";
 
 export function TopUpPage() {
   const { data: me } = useMe();
@@ -33,7 +34,7 @@ export function TopUpPage() {
       <p className="muted">{t.note}</p>
       {me && (
         <p className="price">
-          {en.nav.balance}: {me.balance} {en.common.currency}
+          {en.nav.balance}: {formatMoney(me.balance)} {en.common.currency}
         </p>
       )}
       <label>

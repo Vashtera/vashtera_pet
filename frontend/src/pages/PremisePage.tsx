@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { flushSync } from "react-dom";
 import { Link, useNavigate, useParams } from "react-router";
 
 import { api } from "../api/client";
@@ -7,10 +8,12 @@ import { ApiError, unwrap } from "../api/errors";
 import { DateRangeField } from "../components/DateRangeField";
 import { ErrorText } from "../components/ErrorText";
 import { Gallery } from "../components/Gallery";
+import { Loading } from "../components/States";
 import { en } from "../i18n/en";
 import { useMe } from "../lib/auth";
 import { type DateKey, emptyDates, nightsBetween, todayIso } from "../lib/dates";
 import { focusField } from "../lib/forms";
+import { formatPrice, premiseTitle } from "../lib/format";
 
 export function PremisePage() {
   const { id = "" } = useParams();
@@ -19,6 +22,8 @@ export function PremisePage() {
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [missing, setMissing] = useState<DateKey[]>([]);
+  // Small screens show the booking box as a bottom bar; this opens its date fields.
+  const [open, setOpen] = useState(false);
   const t = en.premise;
 
   const premise = useQuery({
@@ -32,14 +37,13 @@ export function PremisePage() {
       unwrap(await api.GET("/api/premises/{premise_id}", { params: { path: { premise_id: id } } })),
   });
 
-  if (premise.isPending) return <p className="muted">{en.common.loading}</p>;
+  if (premise.isPending) return <Loading />;
   if (premise.error instanceof ApiError && premise.error.status === 404) return <p>{t.notFound}</p>;
   if (!premise.data) return <ErrorText error={premise.error} />;
 
   const p = premise.data;
   const nights = nightsBetween(from, to);
   const validDates = nights > 0 && from >= todayIso();
-  const type = en.premiseTypes[p.premise_type as keyof typeof en.premiseTypes] ?? p.premise_type;
 
   function changeDate(key: DateKey, value: string) {
     if (key === "date_from") setFrom(value);
@@ -54,16 +58,14 @@ export function PremisePage() {
   }
 
   return (
-    <article>
-      <h1>
-        {type}, {p.address.city}
-      </h1>
-      <div className="two-col">
+    <article className="premise">
+      <h1>{premiseTitle(p)}</h1>
+      <p className="muted">
+        {p.address.district}, {p.address.street} {p.address.house_number ?? ""}, {p.address.city}
+      </p>
+      <Gallery photos={p.photos} />
+      <div className="premise-body">
         <div>
-          <Gallery photos={p.photos} />
-          <p>
-            {p.address.district}, {p.address.street} {p.address.house_number ?? ""}
-          </p>
           <ul className="facts">
             <li>
               {t.area}: {p.feature.area} m²
@@ -80,40 +82,58 @@ export function PremisePage() {
               {p.views} {t.views}
             </li>
           </ul>
-          {p.description && <p>{p.description}</p>}
+          {p.description && <p className="description">{p.description}</p>}
           <p className="muted">
             {t.landlord}: {p.landlord.username} · {t.contact}: {p.contact_number}
           </p>
         </div>
         <form
-          className="card"
+          className={`booking-box${open ? " open" : ""}`}
           onSubmit={(e) => {
             e.preventDefault();
+            const form = e.currentTarget;
             const empty = emptyDates(from, to);
             setMissing(empty);
-            if (empty[0]) focusField(e.currentTarget, empty[0]);
-            else if (validDates) book();
+            if (empty[0]) {
+              // The fields must be on screen before one of them can take focus.
+              flushSync(() => setOpen(true));
+              focusField(form, empty[0]);
+            } else if (validDates) book();
           }}
         >
-          <p className="price">
-            {p.feature.price} {en.common.currency}{" "}
+          <p className="booking-price">
+            <span className="price">
+              {formatPrice(p.feature.price)} {en.common.currency}
+            </span>{" "}
             <span className="muted">{en.common.perNight}</span>
           </p>
-          <DateRangeField from={from} to={to} missing={missing} onChange={changeDate} />
-          {nights > 0 && (
-            <p className="muted">
-              {nights} {nights === 1 ? en.common.night : en.common.nights}
-            </p>
-          )}
-          <button type="submit">{t.book}</button>
-          {!me && (
-            <p className="muted">
-              <Link to={`/sign-in?next=${encodeURIComponent(`/premises/${id}`)}`}>
-                {en.nav.signIn}
-              </Link>
-            </p>
-          )}
-          <p className="muted">{t.bookHint}</p>
+          <div className="booking-fields">
+            <DateRangeField from={from} to={to} missing={missing} onChange={changeDate} />
+            {nights > 0 && (
+              <p className="muted">
+                {nights} {nights === 1 ? en.common.night : en.common.nights}
+              </p>
+            )}
+            {!me && (
+              <p>
+                <Link to={`/sign-in?next=${encodeURIComponent(`/premises/${id}`)}`}>
+                  {en.nav.signIn}
+                </Link>
+              </p>
+            )}
+            <p className="muted">{t.bookHint}</p>
+          </div>
+          <button
+            type="button"
+            className="secondary booking-toggle"
+            aria-expanded={open}
+            onClick={() => setOpen(!open)}
+          >
+            {open ? t.hideDates : t.chooseDates}
+          </button>
+          <button type="submit" className="booking-submit">
+            {t.book}
+          </button>
         </form>
       </div>
     </article>

@@ -2,6 +2,8 @@ import { Link } from "react-router";
 
 import type { Booking } from "../api/types";
 import { en } from "../i18n/en";
+import { formatDate, formatMoney, premiseTitle } from "../lib/format";
+import { Photo } from "./Photo";
 
 /** Booking rows; `actions` adds per-booking controls (used for the renter's list). */
 export function BookingList({
@@ -14,17 +16,24 @@ export function BookingList({
   return (
     <ul className="list">
       {bookings.map((b) => (
-        <li key={b.id} className="card">
-          <div className="section-head">
-            <Link to={`/premises/${b.premise.id}`}>
+        <li key={b.id} className="card booking-row">
+          <Photo url={b.premise.photos?.[0]?.url} alt="" />
+          <div>
+            <div className="section-head">
+              <Link to={`/premises/${b.premise.id}`}>{premiseTitle(b.premise)}</Link>
+              <span className={`status status-${b.status}`}>{en.booking.status[b.status]}</span>
+            </div>
+            <p className="muted">
               {b.premise.address.city}, {b.premise.address.street}
-            </Link>
-            <span className={`status status-${b.status}`}>{en.booking.status[b.status]}</span>
+            </p>
+            <p>
+              {formatDate(b.date_from)} to {formatDate(b.date_to)},{" "}
+              <strong>
+                {formatMoney(b.total_price)} {en.common.currency}
+              </strong>
+            </p>
+            {actions?.(b)}
           </div>
-          <p>
-            {b.date_from} → {b.date_to} · {b.total_price} {en.common.currency}
-          </p>
-          {actions?.(b)}
         </li>
       ))}
     </ul>

@@ -6,10 +6,13 @@ import { api } from "../api/client";
 import { ApiError, unwrap } from "../api/errors";
 import type { Booking } from "../api/types";
 import { ErrorText } from "../components/ErrorText";
+import { Photo } from "../components/Photo";
+import { Loading } from "../components/States";
 import { en } from "../i18n/en";
 import { ME_KEY } from "../lib/auth";
 import { bookingView } from "../lib/booking";
-import { formatClock, remainingSeconds } from "../lib/dates";
+import { formatClock, nightsBetween, remainingSeconds } from "../lib/dates";
+import { formatDate, formatMoney, premiseTitle } from "../lib/format";
 
 /** Re-render every second while mounted. */
 function useNow(): number {
@@ -74,7 +77,7 @@ export function BookingPage() {
   });
   const busy = pay.isPending || cancel.isPending;
 
-  if (query.isPending) return <p className="muted">{en.common.loading}</p>;
+  if (query.isPending) return <Loading />;
   if (!booking || !view) return <ErrorText error={query.error} />;
 
   const premiseLink = (
@@ -85,22 +88,27 @@ export function BookingPage() {
   const insufficient = pay.error instanceof ApiError && pay.error.status === 400;
 
   return (
-    <section className="card">
+    <section className="card booking">
       <h1>{t.title}</h1>
-      <dl className="summary">
-        <dt>{t.premise}</dt>
-        <dd>
-          <Link to={`/premises/${booking.premise.id}`}>
+      <div className="booking-premise">
+        <Photo url={booking.premise.photos?.[0]?.url} alt="" />
+        <div>
+          <Link to={`/premises/${booking.premise.id}`}>{premiseTitle(booking.premise)}</Link>
+          <p className="muted">
             {booking.premise.address.city}, {booking.premise.address.street}
-          </Link>
-        </dd>
-        <dt>{t.dates}</dt>
-        <dd>
-          {booking.date_from} → {booking.date_to}
-        </dd>
+          </p>
+        </div>
+      </div>
+      <dl className="summary">
+        <dt>{en.dates.checkIn}</dt>
+        <dd>{formatDate(booking.date_from)}</dd>
+        <dt>{en.dates.checkOut}</dt>
+        <dd>{formatDate(booking.date_to)}</dd>
+        <dt>{t.nights}</dt>
+        <dd>{nightsBetween(booking.date_from, booking.date_to)}</dd>
         <dt>{t.total}</dt>
-        <dd className="price">
-          {booking.total_price} {en.common.currency}
+        <dd className="price total">
+          {formatMoney(booking.total_price)} {en.common.currency}
         </dd>
       </dl>
 

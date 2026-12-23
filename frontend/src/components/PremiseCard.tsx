@@ -2,28 +2,46 @@ import { Link } from "react-router";
 
 import type { ShortPremise } from "../api/types";
 import { en } from "../i18n/en";
+import { formatPrice, premiseTitle } from "../lib/format";
 import { Photo } from "./Photo";
 
-/** Compact premise card used in search results, history and "my premises". */
+/** Photo-first card used in search results and "my premises". */
 export function PremiseCard({ premise }: { premise: ShortPremise }) {
   const { address, feature } = premise;
-  const type =
-    en.premiseTypes[premise.premise_type as keyof typeof en.premiseTypes] ?? premise.premise_type;
   return (
-    <Link to={`/premises/${premise.id}`} className="card premise-card">
+    <Link to={`/premises/${premise.id}`} className="premise-card">
       <Photo url={premise.photos[0]?.url} alt="" />
-      <h3>
-        {type}, {address.city}
-      </h3>
+      <h3>{premiseTitle(premise)}</h3>
       <p className="muted">
-        {address.district}, {address.street}
+        {address.district}, {address.city}
       </p>
+      <ul className="features">
+        <li>{en.premise.roomCount(feature.rooms)}</li>
+        <li>{feature.area} m²</li>
+        {feature.floor !== null && <li>{en.premise.floorNumber(feature.floor)}</li>}
+      </ul>
       <p>
-        {feature.rooms} · {feature.area} m²
+        <span className="price">
+          {formatPrice(feature.price)} {en.common.currency}
+        </span>{" "}
+        <span className="muted">{en.common.perNight}</span>
       </p>
-      <p className="price">
-        {feature.price} {en.common.currency} <span className="muted">{en.common.perNight}</span>
-      </p>
+    </Link>
+  );
+}
+
+/** Small card for "recently viewed": thumbnail, title, city and price. */
+export function ViewedCard({ premise }: { premise: ShortPremise }) {
+  return (
+    <Link to={`/premises/${premise.id}`} className="viewed-card">
+      <Photo url={premise.photos[0]?.url} alt="" />
+      <span>
+        <strong>{premiseTitle(premise)}</strong>
+        <span className="muted">{premise.address.city}</span>
+        <span className="price">
+          {formatPrice(premise.feature.price)} {en.common.currency}
+        </span>
+      </span>
     </Link>
   );
 }

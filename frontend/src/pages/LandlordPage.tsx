@@ -8,6 +8,7 @@ import { PREMISE_TYPES, type PremiseType } from "../api/types";
 import { BookingList } from "../components/BookingList";
 import { ErrorText } from "../components/ErrorText";
 import { PremiseCard } from "../components/PremiseCard";
+import { Empty } from "../components/States";
 import { en } from "../i18n/en";
 
 const EMPTY = {
@@ -82,7 +83,7 @@ export function LandlordPage() {
   return (
     <>
       <h1>{t.title}</h1>
-      {premises.data?.length === 0 && <p>{t.noPremises}</p>}
+      {premises.data?.length === 0 && <Empty>{t.noPremises}</Empty>}
       <div className="grid">
         {premises.data?.map((p) => (
           <div key={p.id}>
@@ -95,7 +96,7 @@ export function LandlordPage() {
       </div>
 
       <h2>{t.bookingsTitle}</h2>
-      {bookings.data?.length === 0 && <p>{t.noBookings}</p>}
+      {bookings.data?.length === 0 && <Empty>{t.noBookings}</Empty>}
       {bookings.data && <BookingList bookings={bookings.data} />}
 
       <h2>{t.createTitle}</h2>

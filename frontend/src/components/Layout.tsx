@@ -5,6 +5,7 @@ import { api } from "../api/client";
 import { check } from "../api/errors";
 import { en } from "../i18n/en";
 import { ME_KEY, useMe } from "../lib/auth";
+import { formatMoney } from "../lib/format";
 
 /** Header with navigation and the account area, plus the routed page below it. */
 export function Layout() {
@@ -27,6 +28,11 @@ export function Layout() {
       <header className="header">
         <div className="container header-inner">
           <Link to="/" className="logo">
+            <svg width="28" height="28" viewBox="0 0 30 30" aria-hidden="true">
+              <circle cx="15" cy="15" r="15" fill="#0b6e69" />
+              <circle cx="15" cy="12" r="5" fill="#f2b544" />
+              <path d="M2 21c8-6 17 2 26-2a15 15 0 0 1-26 2z" fill="#fff" />
+            </svg>
             {en.appName}
           </Link>
           <nav className="nav">
@@ -35,7 +41,7 @@ export function Layout() {
                 <Link to="/my/bookings">{en.nav.myBookings}</Link>
                 <Link to="/landlord">{en.nav.landlord}</Link>
                 <Link to="/top-up" className="balance">
-                  {en.nav.balance}: {me.balance} {en.common.currency}
+                  {en.nav.balance}: {formatMoney(me.balance)} {en.common.currency}
                 </Link>
                 <Link to="/profile">{me.username}</Link>
                 <button className="link-button" onClick={() => signOut.mutate()}>

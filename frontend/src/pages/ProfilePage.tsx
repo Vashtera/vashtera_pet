@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { AvatarEditor } from "../components/AvatarEditor";
 import { en } from "../i18n/en";
 import { useMe } from "../lib/auth";
+import { formatMoney } from "../lib/format";
 
 /** Account data of the signed-in user. The route is guarded by RequireAuth. */
 export function ProfilePage() {
@@ -27,7 +28,7 @@ export function ProfilePage() {
         )}
         <dt>{en.nav.balance}</dt>
         <dd>
-          {me.balance} {en.common.currency} <Link to="/top-up">{en.nav.topUp}</Link>
+          {formatMoney(me.balance)} {en.common.currency} <Link to="/top-up">{en.nav.topUp}</Link>
         </dd>
       </dl>
       <ul className="profile-links">

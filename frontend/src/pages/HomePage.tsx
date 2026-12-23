@@ -5,18 +5,15 @@ import { api } from "../api/client";
 import { unwrap } from "../api/errors";
 import type { Premise } from "../api/types";
 import { ErrorText } from "../components/ErrorText";
-import { PremiseCard } from "../components/PremiseCard";
+import { Hero } from "../components/Hero";
+import { PremiseCard, ViewedCard } from "../components/PremiseCard";
 import { SearchForm } from "../components/SearchForm";
+import { SearchHistory } from "../components/SearchHistory";
+import { Empty, Loading } from "../components/States";
 import { en } from "../i18n/en";
 import { useMe } from "../lib/auth";
 import { halfEmptyDates } from "../lib/dates";
-import {
-  type Filters,
-  PAGE_SIZE,
-  filtersFromHistory,
-  filtersFromParams,
-  toSearchQuery,
-} from "../lib/search";
+import { type Filters, PAGE_SIZE, filtersFromParams, toSearchQuery } from "../lib/search";
 
 const HISTORY_KEY = ["search-history"] as const;
 
@@ -71,29 +68,20 @@ export function HomePage() {
 
   return (
     <>
-      <h1>{t.title}</h1>
-      <SearchForm key={params.toString()} initial={filters} onSearch={(f) => runSearch(f)} />
+      {searched ? <h1>{t.title}</h1> : <Hero />}
+      <div className={searched ? undefined : "lift"}>
+        <SearchForm
+          key={params.toString()}
+          initial={filters}
+          onSearch={(f) => runSearch(f)}
+          showSort={searched}
+        />
+      </div>
 
       {me && history.data && history.data.length > 0 && (
         <section aria-labelledby="prev-title">
           <h2 id="prev-title">{t.previous}</h2>
-          <ul className="chips">
-            {history.data.map((entry, index) => {
-              const f = filtersFromHistory(entry);
-              const label =
-                Object.entries(f)
-                  .filter(([key]) => key !== "sort" && key !== "order")
-                  .map(([key, value]) => `${key.replace("_", " ")}: ${value}`)
-                  .join(", ") || t.results;
-              return (
-                <li key={index}>
-                  <button className="chip" onClick={() => runSearch(f)}>
-                    {label}
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
+          <SearchHistory entries={history.data} onApply={(f) => runSearch(f)} />
         </section>
       )}
 
@@ -105,7 +93,7 @@ export function HomePage() {
               {page && (
                 <span className="muted">
                   {" "}
-                  — {page.total} {t.found}
+                  {page.total} {t.found}
                 </span>
               )}
             </h2>
@@ -113,9 +101,19 @@ export function HomePage() {
               {t.clear}
             </button>
           </div>
-          {results.isPending && <p className="muted">{en.common.loading}</p>}
+          {results.isPending && <Loading cards={3} />}
           <ErrorText error={results.error} />
-          {page && page.items.length === 0 && <p>{t.noResults}</p>}
+          {page && page.items.length === 0 && (
+            <Empty
+              action={
+                <button className="secondary" onClick={() => setParams(new URLSearchParams())}>
+                  {t.clear}
+                </button>
+              }
+            >
+              {t.noResults}
+            </Empty>
+          )}
           {page && page.items.length > 0 && (
             <>
               <div className="grid">
@@ -149,11 +147,13 @@ export function HomePage() {
         viewed.data.length > 0 && (
           <section aria-labelledby="viewed-title">
             <h2 id="viewed-title">{t.viewed}</h2>
-            <div className="grid">
+            <ul className="viewed-row">
               {viewed.data.map((premise: Premise) => (
-                <PremiseCard key={premise.id} premise={premise} />
+                <li key={premise.id}>
+                  <ViewedCard premise={premise} />
+                </li>
               ))}
-            </div>
+            </ul>
           </section>
         )
       )}

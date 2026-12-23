@@ -5,6 +5,7 @@ import { BrowserRouter } from "react-router";
 
 import { App } from "./App";
 import { DisclaimerGate } from "./components/DisclaimerGate";
+import "./fonts.css";
 import "./styles.css";
 
 const queryClient = new QueryClient({
