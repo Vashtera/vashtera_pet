@@ -160,3 +160,10 @@ class UserRepo:
             logger.exception("Unexpected error while reset token")
             await self.session.rollback()
             raise
+
+    async def get_users_reset_token(self, token_hash: str) -> PasswordResetToken:
+        stmt = select(PasswordResetToken).where(
+            PasswordResetToken.token_hash == token_hash
+        )
+        result = await self.session.execute(stmt)
+        return result.scalars().first()

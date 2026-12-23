@@ -3,13 +3,21 @@ from datetime import UTC, datetime, timedelta
 from typing import Annotated
 from uuid import UUID
 
+from auth import CurrentUser
 from core.config import settings
-from core.security import generate_reset_token, hash_reset_token, verify_password
+from core.security import (
+    generate_reset_token,
+    hash_password,
+    hash_reset_token,
+    verify_password,
+)
 from fastapi import BackgroundTasks, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordRequestForm
 from repositories.users_repo import UserRepo
 from schemas.users_scheme import (
+    ChangePasswordRequest,
     ForgotPasswordRequest,
+    ResetPasswordRequest,
     UserCreate,
     UserTopUpBalance,
 )
@@ -22,6 +30,7 @@ logger = logging.getLogger(__name__)
 class UserService:
     def __init__(self, db: AsyncSession):
         self.session = UserRepo(db)
+        self.db = db
 
     async def register(self, user: UserCreate):
         """
@@ -123,3 +132,52 @@ class UserService:
                 username=user.username,
                 token=token,
             )
+
+    async def reset_password(self, request_data: ResetPasswordRequest):
+        token_hash = hash_reset_token(request_data.token)
+
+        reset_token = await self.session.get_users_reset_token(token_hash)
+
+        if not reset_token:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Invalid or expired reset token",
+            )
+
+        if reset_token.expires_at < datetime.now(UTC):
+            await self.db.delete(reset_token)
+            await self.db.commit()
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Invalid or expired reset token",
+            )
+
+        user = await self.session.get_user_by_id(reset_token.user_id)
+        if not user:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Invalid or expired reset token",
+            )
+
+        user.password_hash = hash_password(request_data.new_password)
+
+        await self.session.delete_user_reset_token(user.id)
+
+        await self.db.commit()
+
+    async def change_password(
+        self, current_user: CurrentUser, password_data: ChangePasswordRequest
+    ):
+        if not verify_password(
+            password_data.current_password, current_user.password_hash
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Current password is incorrect",
+            )
+
+        current_user.password_hash = hash_password(password_data.new_password)
+
+        await self.session.delete_user_reset_token(current_user.id)
+
+        await self.db.commit()

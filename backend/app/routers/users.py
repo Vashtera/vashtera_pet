@@ -16,6 +16,7 @@ from routers.premises import get_premise_service
 from schemas.bookings_scheme import BookingResponse
 from schemas.premises_scheme import PremiseResponse, ShortPremiseResponse
 from schemas.users_scheme import (
+    ChangePasswordRequest,
     ForgotPasswordRequest,
     ResetPasswordRequest,
     Token,
@@ -144,6 +145,23 @@ async def forgot_password(
     db: BookingService = Depends(get_booking_service),
 ):
     return await db.forgot_password(request_data, background_tasks)
+
+
+@router.post("/reset-password", status_code=status.HTTP_200_OK)
+async def reset_password(
+    request_data: ResetPasswordRequest,
+    db: BookingService = Depends(get_booking_service),
+):
+    return await db.reset_password(request_data)
+
+
+@router.patch("/me/password", status_code=status.HTTP_200_OK)
+async def change_password(
+    password_data: ChangePasswordRequest,
+    current_user: CurrentUser,
+    db: BookingService = Depends(get_booking_service),
+):
+    return await db.change_password(current_user, password_data)
 
 
 @router.get(
