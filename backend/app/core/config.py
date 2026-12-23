@@ -47,6 +47,9 @@ class Settings(BaseSettings):
     max_active_holds: int = 2
     # Extra protection (Redis): booking requests per user per minute.
     booking_rate_limit_per_minute: int = 10
+    # Extra protection (Redis): password reset emails per address in the window.
+    forgot_password_rate_limit: int = 3
+    forgot_password_rate_window_seconds: int = 15 * 60
 
     # Tests and one-off commands (for example migrations) turn the scheduler off.
     scheduler_enabled: bool = True

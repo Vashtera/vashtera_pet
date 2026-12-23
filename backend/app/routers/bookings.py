@@ -1,6 +1,7 @@
 from uuid import UUID
 
 from auth import CurrentUser
+from cache.redis import RedisCacheBackend, get_cache
 from database import get_db
 from dependencies.rate_limit import limit_booking_creation
 from fastapi import APIRouter, Depends, status
@@ -10,16 +11,20 @@ from services.bookings_service import BookingService
 router = APIRouter()
 
 
-def get_booking_service(session=Depends(get_db)):
+def get_booking_service(
+    session=Depends(get_db),
+    cache: RedisCacheBackend = Depends(get_cache),
+):
     """Provides a `BookingService` instance as a FastAPI dependency.
 
     Args:
         session: Database session injected via the `get_db` dependency.
+        cache: Shared Redis backend injected via the `get_cache` dependency.
 
     Returns:
         BookingService: Service wrapping the given database session.
     """
-    return BookingService(session)
+    return BookingService(session, cache)
 
 
 @router.post(

@@ -77,8 +77,10 @@ class PremiseService:
             if saved.keys() - NOT_A_FILTER:
                 await self.cache.set_for_searching_history(user_id, saved)
 
+        items = [ShortPremiseResponse.model_validate(p) for p in premises]
+        await self.cache.fill_views(items)
         return PremisePage(
-            items=[ShortPremiseResponse.model_validate(p) for p in premises],
+            items=items,
             total=total,
             limit=filters.limit,
             offset=filters.offset,
@@ -111,6 +113,9 @@ class PremiseService:
         if it is there, and otherwise loaded from the database and added to
         the history. Guests always get it from the database.
 
+        Every open by a guest counts as a view. A logged-in user is counted
+        only when the premise is not in their viewing history yet.
+
         Args:
             premise_id (UUID): Unique identifier of the premise.
             user_id (UUID | None): The current user, or None for guests.
@@ -129,7 +134,10 @@ class PremiseService:
                 if item.get("id") == str(premise_id):
                     cached = SetPremiseInCache.model_validate(item)
                     # A repeated view moves the premise back to the top.
+                    # Saved before the views are filled: the history removes
+                    # duplicates by comparing the stored text.
                     await self.cache.set_for_viewing_history(user_id, cached)
+                    await self.cache.fill_views([cached])
                     return cached
 
         premise = await self.session.get_premise_by_id(premise_id)
@@ -142,24 +150,28 @@ class PremiseService:
             await self.cache.set_for_viewing_history(
                 user_id, SetPremiseInCache.model_validate(premise)
             )
+        await self.cache.set_a_view_to_premise(premise_id)
         response = PremiseResponse.model_validate(premise)
-        # DB value (flushed earlier) + today's delta from Redis
-        response.views = (
-            response.views or 0
-        ) + await self.cache.get_a_views_of_premise(premise_id)
+        response.views = await self.cache.get_a_views_of_premise(premise_id)
         return response
 
-    async def list_my_premises(self, landlord_id: UUID) -> list:
+    async def list_my_premises(self, landlord_id: UUID) -> list[ShortPremiseResponse]:
         """Return all premises owned by the user, newest first."""
-        return await self.session.list_by_landlord(landlord_id)
+        premises = await self.session.list_by_landlord(landlord_id)
+        items = [ShortPremiseResponse.model_validate(p) for p in premises]
+        await self.cache.fill_views(items)
+        return items
 
     async def get_search_history(self, user_id: UUID) -> list[dict]:
         """Return the user's last searches (filters), newest first."""
         return await self.cache.get_searching_history(user_id)
 
-    async def get_viewing_history(self, user_id: UUID) -> list[dict]:
+    async def get_viewing_history(self, user_id: UUID) -> list[PremiseResponse]:
         """Return the user's last viewed premises, newest first."""
-        return await self.cache.get_viewing_history(user_id)
+        history = await self.cache.get_viewing_history(user_id)
+        items = [PremiseResponse.model_validate(item) for item in history]
+        await self.cache.fill_views(items)
+        return items
 
     async def create_premise(
         self,

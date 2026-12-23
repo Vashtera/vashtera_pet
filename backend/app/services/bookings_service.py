@@ -3,6 +3,7 @@ from datetime import date, datetime
 from typing import NoReturn
 from uuid import UUID
 
+from cache.redis import RedisCacheBackend
 from core.config import settings
 from fastapi import HTTPException, status
 from models.bookings_model import Booking
@@ -28,9 +29,14 @@ DATES_TAKEN = "These dates are already booked. Please choose other dates."
 
 
 class BookingService:
-    def __init__(self, db: AsyncSession):
-        """Create the repositories on one shared session."""
+    def __init__(self, db: AsyncSession, cache: RedisCacheBackend | None = None):
+        """Create the repositories on one shared session.
+
+        ``cache`` is only used to show premise views in responses. Background
+        jobs build no responses and leave it out.
+        """
         self.session = db
+        self.cache = cache
         # One session for all repositories, so a booking flow (hold, pay,
         # cancel, complete) is a single transaction: one commit or one rollback.
         self.booking_repo = BookingRepo(db)
@@ -63,10 +69,18 @@ class BookingService:
             created_at=booking.created_at,
         )
 
+    async def _to_responses(self, bookings: list[Booking]) -> list[BookingResponse]:
+        """Build responses with the database clock and the current premise views."""
+        db_now = await self.booking_repo.get_db_now()
+        responses = [self.to_response(b, db_now) for b in bookings]
+        if self.cache is not None:
+            await self.cache.fill_views([r.premise for r in responses])
+        return responses
+
     async def _response_for(self, booking_id: UUID) -> BookingResponse:
         """Load a booking and build its response with the database clock."""
         booking = await self.booking_repo.get_booking_by_id(booking_id)
-        return self.to_response(booking, await self.booking_repo.get_db_now())
+        return (await self._to_responses([booking]))[0]
 
     async def _get_own_booking(self, booking_id: UUID, renter_id: UUID) -> Booking:
         """Return the booking if it belongs to ``renter_id``.
@@ -353,19 +367,17 @@ class BookingService:
                 another user.
         """
         booking = await self._get_own_booking(booking_id, renter_id)
-        return self.to_response(booking, await self.booking_repo.get_db_now())
+        return (await self._to_responses([booking]))[0]
 
     async def list_renter_bookings(self, renter_id: UUID) -> list[BookingResponse]:
         """Return all bookings made by the user, newest first."""
         bookings = await self.booking_repo.list_by_renter(renter_id)
-        db_now = await self.booking_repo.get_db_now()
-        return [self.to_response(b, db_now) for b in bookings]
+        return await self._to_responses(bookings)
 
     async def list_landlord_bookings(self, landlord_id: UUID) -> list[BookingResponse]:
         """Return all bookings of the user's premises, newest first."""
         bookings = await self.booking_repo.list_by_landlord(landlord_id)
-        db_now = await self.booking_repo.get_db_now()
-        return [self.to_response(b, db_now) for b in bookings]
+        return await self._to_responses(bookings)
 
     async def expire_stale_holds(self) -> int:
         """Expire every pending hold whose time is over and commit (background job).

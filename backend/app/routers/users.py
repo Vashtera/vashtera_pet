@@ -9,6 +9,7 @@ from auth import (
 )
 from core.config import settings
 from database import get_db
+from dependencies.rate_limit import limit_forgot_password
 from fastapi import APIRouter, BackgroundTasks, Depends, Response, status
 from fastapi.security import OAuth2PasswordRequestForm
 from routers.bookings import get_booking_service
@@ -138,11 +139,15 @@ async def read_me(user: CurrentUser):
     return user
 
 
-@router.post("/forgot-password", status_code=status.HTTP_202_ACCEPTED)
+@router.post(
+    "/forgot-password",
+    status_code=status.HTTP_202_ACCEPTED,
+    dependencies=[Depends(limit_forgot_password)],
+)
 async def forgot_password(
     request_data: ForgotPasswordRequest,
     background_tasks: BackgroundTasks,
-    db: BookingService = Depends(get_booking_service),
+    db: BookingService = Depends(get_user_service),
 ):
     return await db.forgot_password(request_data, background_tasks)
 
@@ -150,7 +155,7 @@ async def forgot_password(
 @router.post("/reset-password", status_code=status.HTTP_200_OK)
 async def reset_password(
     request_data: ResetPasswordRequest,
-    db: BookingService = Depends(get_booking_service),
+    db: BookingService = Depends(get_user_service),
 ):
     return await db.reset_password(request_data)
 
@@ -159,7 +164,7 @@ async def reset_password(
 async def change_password(
     password_data: ChangePasswordRequest,
     current_user: CurrentUser,
-    db: BookingService = Depends(get_booking_service),
+    db: BookingService = Depends(get_user_service),
 ):
     return await db.change_password(current_user, password_data)
 

@@ -8,7 +8,9 @@ import { BookingStartPage } from "./pages/BookingStartPage";
 import { HomePage } from "./pages/HomePage";
 import { LandlordPage } from "./pages/LandlordPage";
 import { MyBookingsPage } from "./pages/MyBookingsPage";
+import { ChangePasswordPage, ForgotPasswordPage, ResetPasswordPage } from "./pages/PasswordPages";
 import { PremisePage } from "./pages/PremisePage";
+import { ProfilePage } from "./pages/ProfilePage";
 import { SignInPage, SignUpPage } from "./pages/AuthPages";
 import { TopUpPage } from "./pages/TopUpPage";
 
@@ -21,6 +23,10 @@ export function App() {
         <Route path="premises/:id" element={<PremisePage />} />
         <Route path="sign-in" element={<SignInPage />} />
         <Route path="sign-up" element={<SignUpPage />} />
+        <Route path="forgot-password" element={<ForgotPasswordPage />} />
+        <Route path="reset-password" element={<ResetPasswordPage />} />
+        <Route path="profile" element={guard(<ProfilePage />)} />
+        <Route path="profile/password" element={guard(<ChangePasswordPage />)} />
         <Route path="book" element={guard(<BookingStartPage />)} />
         <Route path="bookings/:id" element={guard(<BookingPage />)} />
         <Route path="my/bookings" element={guard(<MyBookingsPage />)} />

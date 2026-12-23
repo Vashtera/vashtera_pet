@@ -14,15 +14,19 @@ import { focusField } from "../lib/forms";
 export function PremisePage() {
   const { id = "" } = useParams();
   const navigate = useNavigate();
-  const { data: me } = useMe();
+  const { data: me, isPending: mePending } = useMe();
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [missing, setMissing] = useState<DateKey[]>([]);
   const t = en.premise;
 
   const premise = useQuery({
-    // `me` is in the key: the server records the view only for signed-in users.
+    // Each request can count as a view, so send exactly one per open: wait until we know
+    // who is signed in, and do not refetch when the window gets focus.
     queryKey: ["premise", id, !!me],
+    enabled: !mePending,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
     queryFn: async () =>
       unwrap(await api.GET("/api/premises/{premise_id}", { params: { path: { premise_id: id } } })),
   });

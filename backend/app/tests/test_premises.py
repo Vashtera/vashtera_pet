@@ -2,12 +2,12 @@
 
 from dataclasses import dataclass
 from datetime import date, timedelta
+from uuid import uuid4
 
 import pytest
 from cache.redis import RedisCacheBackend, get_cache
 from httpx import AsyncClient
 from main import app
-from sqlalchemy import text
 from tests.helpers import (
     create_premise,
     hold,
@@ -96,20 +96,22 @@ async def test_search_filters(client, db_session, params, expected):
 
 @pytest.mark.anyio
 async def test_search_sorting(client, db_session):
-    """Sorting by price (both directions) and by views."""
+    """Sorting by price in both directions."""
     p = await _three_premises(client)
-    await db_session.execute(
-        text("UPDATE premises SET views = 7 WHERE id = :id"), {"id": p.c}
-    )
-    await db_session.commit()
-
     by_price_asc = await _search(client, sort="price", order="asc")
     by_price_desc = await _search(client, sort="price", order="desc")
-    by_views = await _search(client, sort="views", order="desc")
 
     assert [i["id"] for i in by_price_asc["items"]] == [p.a, p.c, p.b]
     assert [i["id"] for i in by_price_desc["items"]] == [p.b, p.c, p.a]
-    assert by_views["items"][0]["id"] == p.c
+
+
+@pytest.mark.anyio
+async def test_search_rejects_sorting_by_views(client, db_session):
+    """Views are not in the database any more, so they are not a sort option."""
+    resp = await client.get("/api/premises", params={"sort": "views"})
+
+    assert resp.status_code == 422
+    assert resp.json()["detail"][0]["loc"] == ["query", "sort"]
 
 
 @pytest.mark.anyio
@@ -223,6 +225,87 @@ async def test_viewing_history(client, db_session, test_cache):
     assert [v["id"] for v in viewed] == [*reversed(more), p.a]
 
 
+async def _open(
+    client: AsyncClient, premise_id: str, headers: dict | None = None
+) -> int:
+    """Open a premise page and return the number of views it shows."""
+    resp = await client.get(f"/api/premises/{premise_id}", headers=headers or {})
+    assert resp.status_code == 200, resp.text
+    return resp.json()["views"]
+
+
+@pytest.mark.anyio
+async def test_guest_views_are_counted_on_every_open(client, db_session):
+    """Each open by a guest adds one view, only to the opened premise."""
+    p = await _three_premises(client)
+
+    assert [await _open(client, p.a) for _ in range(3)] == [1, 2, 3]
+    assert await _open(client, p.b) == 1
+
+
+@pytest.mark.anyio
+async def test_user_view_is_counted_once_while_in_history(client, db_session):
+    """A repeat visit is not counted, but still shows the current number."""
+    p = await _three_premises(client)
+    ann = await register_and_login(client, "ann")
+    bob = await register_and_login(client, "bob")
+
+    assert await _open(client, p.a, ann) == 1
+    assert await _open(client, p.a, ann) == 1
+    assert await _open(client, p.a, bob) == 2  # another user has a separate history
+    assert await _open(client, p.a) == 3
+    # The premise comes from Ann's history, the number does not.
+    assert await _open(client, p.a, ann) == 3
+
+
+@pytest.mark.anyio
+async def test_user_view_counts_again_after_leaving_history(client, db_session):
+    """The history keeps five premises. After five others the first is new again."""
+    p = await _three_premises(client)
+    user = await register_and_login(client, "user")
+    others = [await create_premise(client, p.landlord) for _ in range(5)]
+
+    assert await _open(client, p.a, user) == 1
+    for premise_id in others:
+        await _open(client, premise_id, user)
+
+    assert await _open(client, p.a, user) == 2
+
+
+@pytest.mark.anyio
+async def test_missing_premise_is_not_counted(client, db_session, test_cache):
+    """A 404 leaves no counter behind."""
+    resp = await client.get(f"/api/premises/{uuid4()}")
+
+    assert resp.status_code == 404
+    assert await test_cache.redis.keys("views:*") == []
+
+
+@pytest.mark.anyio
+async def test_all_premise_lists_show_views(client, db_session):
+    """Search, my premises, viewed history and bookings show the Redis counter."""
+    p = await _three_premises(client)
+    user = await register_and_login(client, "user")
+    await _open(client, p.a, user)
+    await _open(client, p.a)
+    booking = await hold(client, user, p.a, D, D + timedelta(days=2))
+
+    async def get(path: str, headers: dict):
+        return (await client.get(path, headers=headers)).json()
+
+    search = {i["id"]: i["views"] for i in (await _search(client))["items"]}
+    mine = {
+        i["id"]: i["views"] for i in await get("/api/users/me/premises", p.landlord)
+    }
+    assert search == mine == {p.a: 2, p.b: 0, p.c: 0}
+    assert [i["views"] for i in await get("/api/users/me/viewed", user)] == [2]
+    assert booking.json()["premise"]["views"] == 2
+    renter_list = await get("/api/users/me/bookings", user)
+    landlord_list = await get("/api/users/me/premises/bookings", p.landlord)
+    assert renter_list[0]["premise"]["views"] == 2
+    assert landlord_list[0]["premise"]["views"] == 2
+
+
 @pytest.mark.anyio
 async def test_search_and_histories_work_when_redis_is_down(client, db_session):
     """Without Redis, search and premise pages work; histories are empty."""
@@ -239,6 +322,8 @@ async def test_search_and_histories_work_when_redis_is_down(client, db_session):
 
     assert page["total"] == 2
     assert view.status_code == 200
+    assert view.json()["views"] == 0
+    assert {item["views"] for item in page["items"]} == {0}
     assert history.json() == [] and viewed.json() == []
 
 

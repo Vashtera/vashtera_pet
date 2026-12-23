@@ -37,7 +37,7 @@ export function Layout() {
                 <Link to="/top-up" className="balance">
                   {en.nav.balance}: {me.balance} {en.common.currency}
                 </Link>
-                <span className="muted">{me.username}</span>
+                <Link to="/profile">{me.username}</Link>
                 <button className="link-button" onClick={() => signOut.mutate()}>
                   {en.nav.signOut}
                 </button>

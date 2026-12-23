@@ -46,6 +46,15 @@ describe("HomePage date range from the URL", () => {
     expect(screen.queryByText(en.common.loading)).not.toBeInTheDocument();
   });
 
+  it("sends an old link sorted by views as newest first", async () => {
+    renderAt("/?sort=views&order=desc");
+    expect(await screen.findByText(en.search.noResults)).toBeInTheDocument();
+    expect(searchCalls()[0]?.[1]).toMatchObject({
+      params: { query: { sort: "created_at", order: "desc" } },
+    });
+    expect(screen.getByLabelText(en.search.sort)).toHaveValue("created_at:desc");
+  });
+
   it("searches with both dates", async () => {
     renderAt("/?date_from=2999-01-10&date_to=2999-01-12");
     expect(await screen.findByText(en.search.noResults)).toBeInTheDocument();

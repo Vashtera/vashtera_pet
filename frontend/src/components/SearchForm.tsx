@@ -107,7 +107,6 @@ export function SearchForm({ initial, onSearch }: Props) {
           <option value="price:desc">
             {t.sortPrice} ({t.orderDesc})
           </option>
-          <option value="views:desc">{t.sortViews}</option>
         </select>
       </label>
       <div className="form-actions">

@@ -118,7 +118,6 @@ class PremiseRepo:
 
         sort_column = {
             "price": PremiseFeature.price,
-            "views": Premise.views,
             "created_at": Premise.created_at,
         }[filters.sort]
         order = sort_column.asc() if filters.order == "asc" else sort_column.desc()

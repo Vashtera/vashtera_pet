@@ -1,7 +1,8 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { QueryClient, QueryClientProvider, focusManager, useQuery } from "@tanstack/react-query";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const get = vi.fn();
 vi.mock("../api/client", () => ({ api: { GET: (...a: unknown[]) => get(...a) } }));
@@ -26,10 +27,11 @@ function SignInStub() {
   return <p>sign-in {new URLSearchParams(useLocation().search).get("next")}</p>;
 }
 
-async function openPage() {
+async function openPage(extra: ReactNode = null) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
+      {extra}
       <MemoryRouter initialEntries={["/premises/p1"]}>
         <Routes>
           <Route path="premises/:id" element={<PremisePage />} />
@@ -48,6 +50,34 @@ async function openPage() {
 
 const setDate = (input: HTMLElement, value: string) =>
   fireEvent.change(input, { target: { value } });
+
+describe("PremisePage views", () => {
+  afterEach(() => focusManager.setFocused(undefined));
+
+  const premiseCalls = () =>
+    get.mock.calls.filter(([path]) => path === "/api/premises/{premise_id}").length;
+
+  it("sends one request per open for a signed-in user, also after a window focus", async () => {
+    get.mockReset();
+    get.mockImplementation((path: string) =>
+      Promise.resolve({
+        data: path === "/api/users/me" ? { id: "u2", username: "ann", balance: "0.00" } : premise,
+        response: new Response(null, { status: 200 }),
+      }),
+    );
+    // A control query with default options: it shows that the focus event really arrived.
+    const probe = vi.fn(() => Promise.resolve(1));
+    function Probe() {
+      useQuery({ queryKey: ["probe"], queryFn: probe });
+      return null;
+    }
+    await openPage(<Probe />);
+    act(() => focusManager.setFocused(false));
+    act(() => focusManager.setFocused(true));
+    await waitFor(() => expect(probe).toHaveBeenCalledTimes(2));
+    expect(premiseCalls()).toBe(1);
+  });
+});
 
 describe("PremisePage booking dates", () => {
   beforeEach(() => {

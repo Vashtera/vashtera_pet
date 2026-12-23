@@ -8,6 +8,7 @@ request through. Search and booking keep working.
 
 import json
 import logging
+from collections.abc import Sequence
 from uuid import UUID
 
 from core.config import settings
@@ -15,7 +16,11 @@ from redis.asyncio import Redis
 from redis.asyncio.retry import Retry
 from redis.backoff import NoBackoff
 from redis.exceptions import RedisError
-from schemas.premises_scheme import SetPremiseInCache
+from schemas.premises_scheme import (
+    PremiseResponse,
+    SetPremiseInCache,
+    ShortPremiseResponse,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -93,6 +98,21 @@ class RedisCacheBackend:
             logger.warning("Redis unavailable, key is empty: key=%s", key)
             return 0
         return int(value) if value is not None else 0
+
+    async def fill_views(
+        self, premises: Sequence[PremiseResponse | ShortPremiseResponse]
+    ) -> None:
+        """Set ``views`` of every premise with one MGET (0 if Redis is down)."""
+        if not premises:
+            return
+        keys = [f"views:counter:{premise.id}" for premise in premises]
+        try:
+            values = await self.redis.mget(keys)
+        except RedisError:
+            logger.warning("Redis unavailable, views are shown as 0")
+            values = [None] * len(keys)
+        for premise, value in zip(premises, values, strict=True):
+            premise.views = int(value or 0)
 
     async def set_for_viewing_history(
         self, user_id: UUID, value: SetPremiseInCache

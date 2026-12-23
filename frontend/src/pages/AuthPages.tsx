@@ -70,10 +70,13 @@ export function SignInPage() {
           onChange={(e) => setPassword(e.target.value)}
         />
       </label>
-      <ErrorText error={mutation.error} />
+      <ErrorText error={mutation.error} unauthorized={en.auth.badCredentials} />
       <button type="submit" disabled={mutation.isPending}>
         {en.auth.signInSubmit}
       </button>
+      <p className="muted">
+        <Link to="/forgot-password">{en.password.forgotLink}</Link>
+      </p>
       <p className="muted">
         {en.auth.noAccount} <Link to="/sign-up">{en.nav.signUp}</Link>
       </p>

@@ -124,6 +124,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/premises/moderator/premises/{premise_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Premise Status To Available */
+        patch: operations["update_premise_status_to_available_api_premises_moderator_premises__premise_id__approve_patch"];
+        trace?: never;
+    };
+    "/api/premises/moderator/premises/{premise_id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Premise Status To Cancelled */
+        patch: operations["update_premise_status_to_cancelled_api_premises_moderator_premises__premise_id__reject_patch"];
+        trace?: never;
+    };
+    "/api/premises/my-premises/{premise_id}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Premise Status To Archived */
+        patch: operations["update_premise_status_to_archived_api_premises_my_premises__premise_id__archive_patch"];
+        trace?: never;
+    };
     "/api/users/auth/sign-up": {
         parameters: {
             query?: never;
@@ -247,6 +298,57 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/users/forgot-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Forgot Password */
+        post: operations["forgot_password_api_users_forgot_password_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/users/reset-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reset Password */
+        post: operations["reset_password_api_users_reset_password_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/users/me/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Change Password */
+        patch: operations["change_password_api_users_me_password_patch"];
         trace?: never;
     };
     "/api/users/me/bookings": {
@@ -648,6 +750,13 @@ export interface components {
              */
             created_at: string;
         };
+        /** ChangePasswordRequest */
+        ChangePasswordRequest: {
+            /** Current Password */
+            current_password: string;
+            /** New Password */
+            new_password: string;
+        };
         /** FeatureCreate */
         FeatureCreate: {
             /** Image */
@@ -673,6 +782,14 @@ export interface components {
             rooms: number;
             /** Price */
             price: string;
+        };
+        /** ForgotPasswordRequest */
+        ForgotPasswordRequest: {
+            /**
+             * Email
+             * Format: email
+             */
+            email: string;
         };
         /** FullAddressResponse */
         FullAddressResponse: {
@@ -735,7 +852,10 @@ export interface components {
              * Format: uuid
              */
             id: string;
-            /** Views */
+            /**
+             * Views
+             * @default 0
+             */
             views: number;
             /** Contact Number */
             contact_number: string;
@@ -763,6 +883,13 @@ export interface components {
             /** Premise Type */
             premise_type: ("apartments" | "house" | "country_house" | "commercial" | "warehouse") | null;
         };
+        /** ResetPasswordRequest */
+        ResetPasswordRequest: {
+            /** Token */
+            token: string;
+            /** New Password */
+            new_password: string;
+        };
         /** ShortAddressResponse */
         ShortAddressResponse: {
             /** Street */
@@ -779,7 +906,10 @@ export interface components {
              * Format: uuid
              */
             id: string;
-            /** Views */
+            /**
+             * Views
+             * @default 0
+             */
             views: number;
             /**
              * Created At
@@ -830,6 +960,8 @@ export interface components {
             image_file: string | null;
             /** Image Path */
             image_path: string;
+            /** Contact Number */
+            contact_number: string | null;
             /** Balance */
             balance: string;
         };
@@ -872,7 +1004,7 @@ export interface operations {
                 area_min?: number | string | null;
                 date_from?: string | null;
                 date_to?: string | null;
-                sort?: "price" | "views" | "created_at";
+                sort?: "price" | "created_at";
                 order?: "asc" | "desc";
                 limit?: number;
                 offset?: number;
@@ -1041,6 +1173,105 @@ export interface operations {
             };
         };
     };
+    update_premise_status_to_available_api_premises_moderator_premises__premise_id__approve_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                premise_id: string;
+            };
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_premise_status_to_cancelled_api_premises_moderator_premises__premise_id__reject_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                premise_id: string;
+            };
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_premise_status_to_archived_api_premises_my_premises__premise_id__archive_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                premise_id: string;
+            };
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     create_user_api_users_auth_sign_up_post: {
         parameters: {
             query?: never;
@@ -1143,6 +1374,107 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UserPrivate"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    forgot_password_api_users_forgot_password_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ForgotPasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reset_password_api_users_reset_password_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResetPasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_password_api_users_me_password_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangePasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */

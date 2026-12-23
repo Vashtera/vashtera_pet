@@ -21,6 +21,14 @@ export type Filters = Partial<Record<FilterKey, string>>;
 
 export const PAGE_SIZE = 12;
 
+const SORTS = ["price", "created_at"] as const;
+
+/** Old links and saved searches may hold a sort that no longer exists. Those show the newest first. */
+function withKnownSort(filters: Filters): Filters {
+  if (!filters.sort || SORTS.some((sort) => sort === filters.sort)) return filters;
+  return { ...filters, sort: "created_at", order: "desc" };
+}
+
 /** Keep only known, non-empty filters from a URL query string. */
 export function filtersFromParams(params: URLSearchParams): Filters {
   const filters: Filters = {};
@@ -28,7 +36,7 @@ export function filtersFromParams(params: URLSearchParams): Filters {
     const value = params.get(key)?.trim();
     if (value) filters[key] = value;
   }
-  return filters;
+  return withKnownSort(filters);
 }
 
 /** Same, for an entry of the search history (a JSON object of unknown shape). */
@@ -38,7 +46,7 @@ export function filtersFromHistory(entry: Record<string, unknown>): Filters {
     const value = entry[key];
     if (typeof value === "string" || typeof value === "number") filters[key] = String(value);
   }
-  return filters;
+  return withKnownSort(filters);
 }
 
 type SearchQuery = NonNullable<paths["/api/premises"]["get"]["parameters"]["query"]>;
@@ -46,7 +54,7 @@ type SearchQuery = NonNullable<paths["/api/premises"]["get"]["parameters"]["quer
 /** Build the typed query for GET /api/premises. Prices stay text; unknown enum values are dropped. */
 export function toSearchQuery(filters: Filters, limit: number, offset: number): SearchQuery {
   const type = PREMISE_TYPES.find((t) => t === filters.premise_type);
-  const sort = (["price", "views", "created_at"] as const).find((v) => v === filters.sort);
+  const sort = SORTS.find((v) => v === filters.sort);
   const order = (["asc", "desc"] as const).find((v) => v === filters.order);
   const rooms = Number(filters.rooms_min);
   return {

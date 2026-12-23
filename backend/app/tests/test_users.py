@@ -5,12 +5,15 @@ from decimal import Decimal
 
 import pytest
 from cache.redis import RedisCacheBackend, get_cache
+from core.config import settings
 from main import app
 from tests.helpers import (
+    auth_header,
     create_premise,
     create_test_user,
     get_balance,
     hold,
+    login_user,
     register_and_login,
     top_up,
 )
@@ -129,3 +132,93 @@ async def test_health_reports_redis_down_but_stays_ok(client, db_session):
 
     assert resp.status_code == 200
     assert resp.json()["redis"] == "unavailable"
+
+
+@pytest.mark.anyio
+async def test_me_returns_contact_number(client, db_session):
+    """The profile page shows the phone given at sign-up."""
+    await create_test_user(client, contact_number="87771112233")
+    headers = auth_header(await login_user(client))
+
+    me = await client.get("/api/users/me", headers=headers)
+
+    assert me.json()["contact_number"] == "87771112233"
+
+
+@pytest.fixture
+def sent_emails(monkeypatch) -> list[str]:
+    """Collect the addresses of reset emails instead of sending them."""
+    sent: list[str] = []
+
+    async def fake_send(to_email: str, username: str, token: str) -> None:
+        sent.append(to_email)
+
+    monkeypatch.setattr("services.users_service.send_password_reset_email", fake_send)
+    return sent
+
+
+async def _forgot(client, email: str) -> int:
+    """POST /api/users/forgot-password and return the status code."""
+    resp = await client.post("/api/users/forgot-password", json={"email": email})
+    return resp.status_code
+
+
+@pytest.mark.anyio
+async def test_forgot_password_is_limited_per_email(
+    client, db_session, sent_emails, monkeypatch
+):
+    """Over the limit: 429 and no email. Letter case does not avoid the limit."""
+    monkeypatch.setattr(settings, "forgot_password_rate_limit", 2)
+    await create_test_user(client, email="ann@example.com")
+    await create_test_user(
+        client, username="bob", email="bob@example.com", contact_number="87770000002"
+    )
+
+    statuses = [
+        await _forgot(client, email)
+        for email in ("ann@example.com", "ANN@example.com", "ann@example.com")
+    ]
+
+    assert statuses == [202, 202, 429]
+    assert sent_emails == ["ann@example.com"] * 2
+    assert await _forgot(client, "bob@example.com") == 202
+
+
+@pytest.mark.anyio
+async def test_forgot_password_limit_does_not_reveal_accounts(
+    client, db_session, sent_emails, monkeypatch
+):
+    """An unknown address gets the same answers as a registered one."""
+    monkeypatch.setattr(settings, "forgot_password_rate_limit", 1)
+
+    statuses = [await _forgot(client, "nobody@example.com") for _ in range(2)]
+
+    assert statuses == [202, 429]
+    assert sent_emails == []
+
+
+@pytest.mark.anyio
+async def test_forgot_password_limit_starts_a_window(
+    client, db_session, sent_emails, test_cache
+):
+    """The counter expires, and its key does not contain the address."""
+    await _forgot(client, "ann@example.com")
+
+    [key] = await test_cache.redis.keys("rate:forgot-password:*")
+    assert "ann" not in key
+    ttl = await test_cache.redis.ttl(key)
+    assert 0 < ttl <= settings.forgot_password_rate_window_seconds
+
+
+@pytest.mark.anyio
+async def test_forgot_password_works_when_redis_is_down(
+    client, db_session, sent_emails
+):
+    """Without Redis the limit is skipped and the email is still sent."""
+    await create_test_user(client, email="ann@example.com")
+    app.dependency_overrides[get_cache] = lambda: RedisCacheBackend(
+        "redis://127.0.0.1:1/0"  # nothing listens on port 1
+    )
+
+    assert await _forgot(client, "ann@example.com") == 202
+    assert sent_emails == ["ann@example.com"]

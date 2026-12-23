@@ -22,6 +22,7 @@ class UserPrivate(UserBase):
     id: UUID
     image_file: str | None
     image_path: str
+    contact_number: str | None
     balance: Decimal
 
     model_config = ConfigDict(from_attributes=True)

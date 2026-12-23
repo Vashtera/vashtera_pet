@@ -47,7 +47,8 @@ class FeatureCreate(FeatureResponse):
 
 class PremiseResponse(ORMBase):
     id: UUID
-    views: int
+    # Not a DB column: the service fills it from the Redis counter.
+    views: int = 0
     contact_number: str = Field(min_length=1, max_length=12)
     created_at: datetime
     description: str | None
@@ -60,7 +61,8 @@ class PremiseResponse(ORMBase):
 
 class ShortPremiseResponse(ORMBase):
     id: UUID
-    views: int
+    # Not a DB column: the service fills it from the Redis counter.
+    views: int = 0
     created_at: datetime
     premise_type: str
     feature: FeatureResponse
@@ -99,7 +101,7 @@ class PremiseSearch(BaseModel):
     area_min: Decimal | None = Field(default=None, ge=0)
     date_from: date | None = None
     date_to: date | None = None
-    sort: Literal["price", "views", "created_at"] = "created_at"
+    sort: Literal["price", "created_at"] = "created_at"
     order: Literal["asc", "desc"] = "desc"
     limit: int = Field(default=20, ge=1, le=50)
     offset: int = Field(default=0, ge=0)
