@@ -27,14 +27,6 @@ oauth2_scheme_optional = OAuth2PasswordBearer(
 ACCESS_TOKEN_COOKIE = "access_token"
 
 
-def generate_reset_token() -> str:
-    return secrets.token_urlsafe(32)
-
-
-def hash_reset_token(token: str) -> str:
-    return hashlib.sha256(token.encode()).hexdigest()
-
-
 def create_access_token(data: dict, expires_delta: timedelta | None = None) -> str:
     """Create a JWT access token."""
     to_encode = data.copy()
