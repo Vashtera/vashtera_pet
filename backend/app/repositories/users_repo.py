@@ -1,12 +1,13 @@
 import logging
+from datetime import datetime
 from decimal import Decimal
 from enum import StrEnum
 from uuid import UUID
 
 from core.security import hash_password
-from models.users_model import User
+from models.users_model import PasswordResetToken, User
 from schemas.users_scheme import UserCreate, UserTopUpBalance
-from sqlalchemy import select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 logger = logging.getLogger(__name__)
@@ -47,7 +48,7 @@ class UserRepo:
         Returns:
             Returns the user according to the `UserPublic` or `UserPrivate` schema or None
         """
-        stmt = select(User).where(User.email == user_email.lower())
+        stmt = select(User).where(func.lower(User.email) == user_email.lower())
         result = await self.session.execute(stmt)
         return result.scalars().first()
 
@@ -61,7 +62,7 @@ class UserRepo:
         Returns:
             Returns the user according to the `UserPublic` or `UserPrivate` schema or None
         """
-        stmt = select(User).where(User.username == username)
+        stmt = select(User).where(func.lower(User.username) == username.lower())
         result = await self.session.execute(stmt)
         return result.scalars().first()
 
@@ -137,3 +138,25 @@ class UserRepo:
         await self.session.execute(
             select(User.id).where(User.id == user_id).with_for_update()
         )
+
+    async def delete_user_reset_token(self, user_id: UUID) -> None:
+        stmt = delete(PasswordResetToken).where(PasswordResetToken.user_id == user_id)
+        await self.session.execute(stmt)
+        await self.session.flush()
+
+    async def password_reset_token(
+        self, user_id: UUID, token_hash: str, expires_at: datetime
+    ):
+        try:
+            reset_token = PasswordResetToken(
+                user_id=user_id,
+                token_hash=token_hash,
+                expires_at=expires_at,
+            )
+            self.session.add(reset_token)
+            await self.session.commit()
+            await self.session.refresh(reset_token)
+        except Exception:
+            logger.exception("Unexpected error while reset token")
+            await self.session.rollback()
+            raise

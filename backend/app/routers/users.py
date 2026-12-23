@@ -9,13 +9,20 @@ from auth import (
 )
 from core.config import settings
 from database import get_db
-from fastapi import APIRouter, Depends, Response, status
+from fastapi import APIRouter, BackgroundTasks, Depends, Response, status
 from fastapi.security import OAuth2PasswordRequestForm
 from routers.bookings import get_booking_service
 from routers.premises import get_premise_service
 from schemas.bookings_scheme import BookingResponse
 from schemas.premises_scheme import PremiseResponse, ShortPremiseResponse
-from schemas.users_scheme import Token, UserCreate, UserPrivate, UserTopUpBalance
+from schemas.users_scheme import (
+    ForgotPasswordRequest,
+    ResetPasswordRequest,
+    Token,
+    UserCreate,
+    UserPrivate,
+    UserTopUpBalance,
+)
 from services.bookings_service import BookingService
 from services.premises_service import PremiseService
 from services.users_service import UserService
@@ -128,6 +135,15 @@ async def sign_out(response: Response) -> None:
 async def read_me(user: CurrentUser):
     """Return the current user's profile, including the balance."""
     return user
+
+
+@router.post("/forgot-password", status_code=status.HTTP_202_ACCEPTED)
+async def forgot_password(
+    request_data: ForgotPasswordRequest,
+    background_tasks: BackgroundTasks,
+    db: BookingService = Depends(get_booking_service),
+):
+    return await db.forgot_password(request_data, background_tasks)
 
 
 @router.get(

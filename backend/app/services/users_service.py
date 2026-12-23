@@ -1,13 +1,20 @@
 import logging
+from datetime import UTC, datetime, timedelta
 from typing import Annotated
 from uuid import UUID
 
-from core.security import verify_password
-from fastapi import Depends, HTTPException, status
+from core.config import settings
+from core.security import generate_reset_token, hash_reset_token, verify_password
+from fastapi import BackgroundTasks, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordRequestForm
 from repositories.users_repo import UserRepo
-from schemas.users_scheme import UserCreate, UserTopUpBalance
+from schemas.users_scheme import (
+    ForgotPasswordRequest,
+    UserCreate,
+    UserTopUpBalance,
+)
 from sqlalchemy.ext.asyncio import AsyncSession
+from utils.email_utils import send_password_reset_email
 
 logger = logging.getLogger(__name__)
 
@@ -92,3 +99,27 @@ class UserService:
                 detail="The top-up amount cannot be less than or equal to 0.",
             )
         await self.session.top_up_balance(user_id, top_up_amount)
+
+    async def forgot_password(
+        self, request_data: ForgotPasswordRequest, backgroung_tasks: BackgroundTasks
+    ):
+        user = await self.session.get_user_by_email(request_data.email)
+
+        if user:
+            await self.session.delete_user_reset_token(user.id)
+
+            token = generate_reset_token()
+            token_hash = hash_reset_token(token)
+
+            expires_at = datetime.now(UTC) + timedelta(
+                minutes=settings.reset_token_expire_minutes
+            )
+
+            await self.session.password_reset_token(user.id, token_hash, expires_at)
+
+            backgroung_tasks.add_task(
+                send_password_reset_email,
+                to_email=user.email,
+                username=user.username,
+                token=token,
+            )
