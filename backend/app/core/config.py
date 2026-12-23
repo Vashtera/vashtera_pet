@@ -32,6 +32,15 @@ class Settings(BaseSettings):
 
     frontend_url: str = "http://localhost:8000"
 
+    # S3 Configuration
+    s3_bucket_name: str
+    s3_region: str = "eu-north-1"
+    s3_access_key_id: SecretStr | None = None
+    s3_secret_access_key: SecretStr | None = None
+    s3_endpoint_url: str | None = None
+
+    max_uploads_bytes: int = 5 * 1024 * 1024
+
     # How long a pending booking (hold) blocks the dates before it expires.
     booking_hold_minutes: int = 15
     # How many unexpired holds one renter may have at the same time.
