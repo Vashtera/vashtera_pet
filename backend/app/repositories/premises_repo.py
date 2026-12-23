@@ -288,7 +288,7 @@ class PremiseRepo:
             .values(status=PremiseStatuses.AVAILABLE)
         )
         await self.session.execute(stmt)
-        await self.session.flush()
+        await self.session.commit()
 
     async def update_premise_status_to_cancelled(self, premise_id: UUID) -> None:
         stmt = (
@@ -297,7 +297,7 @@ class PremiseRepo:
             .values(status=PremiseStatuses.CANCELLED)
         )
         await self.session.execute(stmt)
-        await self.session.flush()
+        await self.session.commit()
 
     async def update_premise_status_to_archived(
         self, premise_id: UUID, landlord_id: UUID
@@ -312,4 +312,4 @@ class PremiseRepo:
             .values(status=PremiseStatuses.ARCHIVED)
         )
         await self.session.execute(stmt)
-        await self.session.flush()
+        await self.session.commit()
