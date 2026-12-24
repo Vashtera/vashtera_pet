@@ -73,7 +73,9 @@ class RedisCacheBackend:
                 self.redis.pipeline(transaction=True) as pipe
             ):  # sending multiple Redis commands in one round-trip instead of a separate request for each.
                 pipe.lrem(key, 0, item)  # remove all duplicates, if they exist
-                for old_item in outdated:
+                for old_item in (
+                    outdated
+                ):  # leftover duplicates of modified spaces that exist in the history
                     pipe.lrem(key, 0, old_item)
                 pipe.lpush(
                     key, item
