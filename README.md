@@ -12,10 +12,14 @@ A booking platform for renting premises: landlords list places, renters hold dat
 ## Features
 
 - **Rent flow:** list a premise, search it, hold dates, pay, cancel.
+- **Accounts:** sign up, sign in and out, profile, change password, reset a forgotten password by email.
+- **Photos:** landlords add and delete premise photos (the first one is the cover), users set an avatar. Files are stored in AWS S3.
 - **Hold, then pay.** Pressing "Book" creates a `pending` booking that blocks the dates for 15 minutes (configurable). No money moves until you pay. The booking page shows a countdown driven by the server's `seconds_left`.
 - **Search** by city, district, type, price range, rooms, area and availability for a date range, with sorting and pagination.
 - **Histories (Redis):** previous searches and recently viewed premises for signed-in users.
-- **Landlord area:** create premises, see your premises and the bookings made on them.
+- **View counter (Redis):** how many times a premise was opened.
+- **Landlord area:** create premises, manage their photos, see your premises and the bookings made on them.
+- **Moderation (API only):** a new premise is `pending`; a moderator can approve or reject it, and the landlord can archive an approved one. Search and booking do not check this status yet.
 - **Virtual balance:** top up fake money, pay, get refunds.
 - **Background jobs:** expire stale holds and complete finished bookings (APScheduler).
 
@@ -36,11 +40,14 @@ flowchart LR
     Nginx -->|proxy /api, /health| API[FastAPI]
     API --> PG[(PostgreSQL)]
     API -.optional.-> Redis[(Redis)]
+    API -->|upload, delete| S3[(AWS S3)]
+    API -->|password reset email| SMTP[SMTP server]
+    Browser -->|"photos (public URLs)"| S3
     Sched[APScheduler jobs<br/>inside the API process] --> PG
     API --- Sched
 ```
 
-The browser only talks to nginx. Nginx serves the React build and forwards `/api` to FastAPI, so the API is same-origin and the httpOnly auth cookie works without CORS. Code in the backend is layered: `routers` → `services` → `repositories` → `models`; Pydantic schemas live in `schemas/`.
+Apart from loading photos straight from S3, the browser only talks to nginx. Nginx serves the React build and forwards `/api` to FastAPI, so the API is same-origin and the httpOnly auth cookie works without CORS. Code in the backend is layered: `routers` → `services` → `repositories` → `models`; Pydantic schemas live in `schemas/`.
 
 ## Tech stack
 
@@ -50,9 +57,12 @@ The browser only talks to nginx. Nginx serves the React build and forwards `/api
 | SQLAlchemy 2.0 (async) + psycopg | Database access |
 | PostgreSQL 14 | Data, `btree_gist` exclusion constraint against double booking |
 | Alembic | Schema migrations |
-| Redis | Search/view history, rate limit (never required for correctness) |
+| Redis | Search/view history, view counter, rate limits (never required for correctness) |
 | APScheduler | In-process jobs: expire holds, complete bookings |
 | JWT (httpOnly cookie) | Authentication |
+| boto3 + AWS S3 | Premise photos and avatars |
+| Pillow | Upload checks, re-encoding to WebP without metadata |
+| aiosmtplib, Jinja2 | Password reset email |
 | React 19, Vite, TypeScript (strict) | Frontend |
 | TanStack Query, openapi-fetch | Data fetching, API client typed from the OpenAPI schema |
 | nginx (unprivileged) | Static files and `/api` reverse proxy |
@@ -79,14 +89,14 @@ Several layers, from strongest to weakest:
 
 ## Role of Redis
 
-Redis stores the last 5 searches and the viewed-premises history per signed-in user, and a fixed-window rate limit on `POST /api/bookings`. **It is never needed for correctness.** If Redis is down, errors are logged and the features degrade (empty histories, rate limit skipped). The real protection against hold spam is the cap on active holds in PostgreSQL.
+Redis stores the last 5 searches and the viewed-premises history per signed-in user, a view counter per premise, and fixed-window rate limits on `POST /api/bookings` (per user) and on password reset requests (per email address). **It is never needed for correctness.** If Redis is down, errors are logged and the features degrade (empty histories, views shown as 0, rate limits skipped). The real protection against hold spam is the cap on active holds in PostgreSQL.
 
 ## Quick start with Docker
 
 Prerequisites: Docker with Compose.
 
 1. Create your own env file at `backend/app/.env`. It is git-ignored and you manage it yourself. Variable names:
-   - Required by the API: `DATABASE_URL`, `REDIS_URL`, `SECRET_KEY`.
+   - Required by the API: `DATABASE_URL`, `REDIS_URL`, `SECRET_KEY`, `S3_BUCKET_NAME`.
    - Used by `compose.yaml` and the Postgres image: `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`. Compose builds the container's `DATABASE_URL` from them and overrides `REDIS_URL`.
    - Optional (defaults in `core/config.py`): see the table below.
 2. Start everything:
@@ -110,6 +120,20 @@ Prerequisites: Docker with Compose.
 | `DATABASE_URL` | PostgreSQL URL (`postgresql+psycopg://...`) | required |
 | `REDIS_URL` | Redis URL | required |
 | `SECRET_KEY` | JWT signing key | required |
+| `S3_BUCKET_NAME` | Bucket for photos and avatars | required |
+| `S3_REGION` | Bucket region | `eu-north-1` |
+| `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | S3 credentials; if unset, boto3 looks for its usual sources | unset |
+| `S3_ENDPOINT_URL` | Other endpoint for uploads and deletes (photo URLs still point to AWS) | unset |
+| `MAX_UPLOADS_BYTES` | Largest accepted image file (nginx caps requests at 6 MB) | `5242880` (5 MB) |
+| `MAX_PHOTOS_PER_PREMISE` | Photos per premise (the web app assumes 10) | `10` |
+| `MAIL_SERVER`, `MAIL_PORT` | SMTP server for password reset emails | `localhost`, `587` |
+| `MAIL_USERNAME`, `MAIL_PASSWORD` | SMTP login | empty |
+| `MAIL_FROM` | Sender address | `noreply@example.com` |
+| `MAIL_USE_TLS` | Use STARTTLS | `true` |
+| `FRONTEND_URL` | Base URL of the web app, used in the reset link (`http://localhost:8080` with compose, `http://localhost:5173` with Vite) | `http://localhost:8000` |
+| `RESET_TOKEN_EXPIRE_MINUTES` | Reset link lifetime (the email text always says 1 hour) | `60` |
+| `FORGOT_PASSWORD_RATE_LIMIT` | Reset requests per email address per window (Redis) | `3` |
+| `FORGOT_PASSWORD_RATE_WINDOW_SECONDS` | Length of that window | `900` |
 | `ALGORITHM` | JWT algorithm | `HS256` |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | Token lifetime | `30` |
 | `BOOKING_HOLD_MINUTES` | How long a pending hold blocks dates | `15` |
@@ -120,6 +144,8 @@ Prerequisites: Docker with Compose.
 | `LOG_TO_FILE` | Log to a file (compose sets `false`) | `true` |
 
 Tests also need `TEST_DATABASE_URL` (a real PostgreSQL URL) and optionally `TEST_REDIS_URL`.
+
+Photos need a bucket that allows public reads of `premise_photos/` and `profile_pics/`; the API itself only puts and deletes objects.
 
 ## Local development without Docker
 
@@ -151,7 +177,7 @@ cd frontend
 npm run lint && npm run typecheck && npm test && npm run build
 ```
 
-Backend tests build the schema from the models; `tests/test_schema.py` guards against drift from the Alembic migrations. Race-condition tests use a separate session per request.
+Backend tests build the schema from the models; `tests/test_schema.py` guards against drift from the Alembic migrations. Race-condition tests use a separate session per request. S3 is replaced by a fake, so tests never touch a real bucket.
 
 CI (`.github/workflows/ci.yaml`) runs: backend lint and tests against PostgreSQL and Redis service containers, the frontend lint, typecheck, tests and build, and Docker builds of both images.
 
@@ -164,8 +190,12 @@ Interactive docs: `/docs` (Swagger UI) and `/openapi.json`.
 | Auth | `POST /api/users/auth/sign-up` | Register (phone number is up to 12 characters) |
 | | `POST /api/users/auth/sign-in` | OAuth2 password form (`username` is the email); sets the cookie |
 | | `POST /api/users/auth/sign-out` | Delete the cookie |
+| | `POST /api/users/forgot-password` | Email a reset link (same answer whether or not the account exists) |
+| | `POST /api/users/reset-password` | Set a new password with the token from the link |
 | Me | `GET /api/users/me` | Profile and balance |
 | | `POST /api/users/me/top-up` | Add virtual money |
+| | `PATCH /api/users/me/password` | Change password |
+| | `PUT` / `DELETE /api/users/me/avatar` | Set / remove the avatar |
 | | `GET /api/users/me/bookings` | My bookings as renter |
 | | `GET /api/users/me/premises` | My premises |
 | | `GET /api/users/me/premises/bookings` | Bookings of my premises |
@@ -174,7 +204,12 @@ Interactive docs: `/docs` (Swagger UI) and `/openapi.json`.
 | Premises | `GET /api/premises` | Search, filters, sorting, pagination |
 | | `GET /api/premises/{id}` | Details (records a view for signed-in users) |
 | | `POST /api/premises/new` | Create a premise |
-| | `PATCH` / `DELETE /api/premises/{id}` | Update / delete (landlord only; no UI) |
+| | `PATCH` / `DELETE /api/premises/{id}` | Update / delete (landlord only; no UI; a premise with bookings cannot be deleted) |
+| | `POST /api/premises/{id}/photos` | Add a JPEG, PNG or WebP photo (landlord only) |
+| | `DELETE /api/premises/{id}/photos/{photo_id}` | Delete a photo (landlord only) |
+| | `PATCH /api/premises/my-premises/{id}/archive` | Archive an approved premise (landlord only; no UI) |
+| Moderation | `PATCH /api/premises/moderator/premises/{id}/approve` | Approve a pending premise (moderator only; no UI) |
+| | `PATCH /api/premises/moderator/premises/{id}/reject` | Reject a pending premise (moderator only; no UI) |
 | Bookings | `POST /api/bookings` | Create a hold (no money moves) |
 | | `GET /api/bookings/{id}` | Read my booking (page reload, countdown) |
 | | `POST /api/bookings/{id}/pay` | Pay a hold |
@@ -196,7 +231,10 @@ Interactive docs: `/docs` (Swagger UI) and `/openapi.json`.
 │       ├── models/            # SQLAlchemy models
 │       ├── schemas/           # Pydantic schemas
 │       ├── cache/             # Redis client
-│       ├── dependencies/      # rate limit
+│       ├── core/              # settings, logging, password hashing
+│       ├── utils/             # S3, image processing, email
+│       ├── templates/         # email templates
+│       ├── dependencies/      # rate limits
 │       └── tests/
 ├── alembic/                   # migrations
 ├── frontend/
@@ -215,6 +253,8 @@ Backend modules import each other as top-level packages (`from database import .
 - **In-process scheduler.** Simple, but with several API replicas every replica would run the jobs (the conditional updates keep it safe, not efficient). The finished-bookings job currently runs every minute; a daily 15:00 cron is planned.
 - The `disputes` and `payments` routers exist in the code but are **not mounted**.
 - Searching by `date_from` / `date_to` filters on availability; a single premise page has no availability calendar, so taken dates are reported when you press Book (409).
+- Premise status is not enforced: pending, rejected and archived premises still appear in search and can be booked. No endpoint assigns the moderator role.
+- Known issue: password reset emails are not sent from the Docker image, because the templates folder is looked up relative to the working directory (`/app`).
 - Known issue: registering with a phone number that already exists currently returns 500 instead of a clear error.
 
 ## Roadmap (not implemented)
@@ -222,7 +262,7 @@ Backend modules import each other as top-level packages (`from database import .
 - Real payment provider and idempotency keys for payments.
 - Proper timezone handling (cancel policy compares dates in the server's local time).
 - Daily cron for finishing bookings; moving jobs out of the API process.
-- Premise editing UI, photos upload, reviews.
+- Premise editing UI, reviews.
 
 ## License
 
