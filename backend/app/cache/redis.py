@@ -111,12 +111,16 @@ class RedisCacheBackend:
             return
         keys = [f"views:counter:{premise.id}" for premise in premises]
         try:
+            # One request for all keys; values keep the order of keys,
+            # a missing key gives None.
             values = await self.redis.mget(keys)
         except RedisError:
             logger.warning("Redis unavailable, views are shown as 0")
+            # Same length as premises, so the loop below works as usual.
             values = [None] * len(keys)
+        # strict=True raises ValueError if the lengths ever differ.
         for premise, value in zip(premises, values, strict=True):
-            premise.views = int(value or 0)
+            premise.views = int(value or 0)  # None -> 0
 
     async def set_for_viewing_history(
         self, user_id: UUID, value: SetPremiseInCache

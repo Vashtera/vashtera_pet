@@ -37,8 +37,13 @@ services:
 
   redis:
     image: redis:8.8.0
+    # Redis records all changes to a log, typically flushing it to disk once per second.
+    # In the event of a loss, roughly the last second of data may be lost.
+    command: ["redis-server", "--appendonly", "yes"]
     ports:
-    - 6379:6379
+      - 6379:6379
+    volumes:
+      - redis_data:/data
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 10s
@@ -61,4 +66,5 @@ services:
       retries: 5
 volumes:
   db-data:
+  redis_data:
 
