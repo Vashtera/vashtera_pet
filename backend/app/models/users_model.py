@@ -33,7 +33,6 @@ class User(Base):
         cascade="all, delete-orphan",
     )
 
-    # TEMPORARY
     @property
     def image_path(self) -> str:
         if self.image_file:
