@@ -37,7 +37,7 @@ services:
     build:
       context: ./frontend
     ports:
-      - 8080:8080
+      - 127.0.0.1:8080:8080
     networks:
       proxy:
         # Fixed, because the backend trusts exactly this address.
@@ -52,7 +52,7 @@ services:
     # In the event of a loss, roughly the last second of data may be lost.
     command: ["redis-server", "--appendonly", "yes"]
     ports:
-      - 6379:6379
+      - 127.0.0.1:6379:6379
     volumes:
       - redis_data:/data
     healthcheck:
