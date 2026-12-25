@@ -54,6 +54,7 @@ class BookingService:
         """
         seconds_left = 0
         if booking.status == BookingStatus.PENDING:
+            # returns the greater of the provided values
             seconds_left = max(0, int((booking.expires_at - db_now).total_seconds()))
         return BookingResponse(
             id=booking.id,
@@ -80,14 +81,15 @@ class BookingService:
     async def _response_for(self, booking_id: UUID) -> BookingResponse:
         """Load a booking and build its response with the database clock."""
         booking = await self.booking_repo.get_booking_by_id(booking_id)
-        return (await self._to_responses([booking]))[0]
+        responses = await self._to_responses([booking])
+        return responses[0]
 
     async def _get_own_booking(self, booking_id: UUID, renter_id: UUID) -> Booking:
         """Return the booking if it belongs to ``renter_id``.
 
         Raises:
             HTTPException: 404 if the booking does not exist, 403 if it belongs
-                to another user.
+                           to another user.
         """
         booking = await self.booking_repo.get_booking_by_id(booking_id)
         if booking is None:
