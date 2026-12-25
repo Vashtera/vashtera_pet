@@ -191,7 +191,7 @@ class BookingService:
                     renter_id,
                 )
                 raise HTTPException(
-                    status_code=status.HTTP_400_BAD_REQUEST,
+                    status_code=status.HTTP_409_CONFLICT,
                     detail="You cannot book premise with unavailable status",
                 )
 
@@ -330,7 +330,7 @@ class BookingService:
                     renter_id,
                 )
                 raise HTTPException(
-                    status_code=status.HTTP_400_BAD_REQUEST,
+                    status_code=status.HTTP_409_CONFLICT,
                     detail="You cannot book premise with unavailable status",
                 )
             payment = await self.payment_repo.create_payment(

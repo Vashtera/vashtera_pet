@@ -11,7 +11,7 @@ from models import Booking, Payment, User
 from services.bookings_service import BookingService
 from sqlalchemy import func, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
-from tests.helpers import auth_header
+from tests.helpers import auth_header, set_premise_status
 
 PREMISE_JSON = {
     "premise_data": {
@@ -80,6 +80,7 @@ async def _setup(
     )
     renter_id = await db.scalar(select(User.id).where(User.email == "renter@mail.com"))
     premise_id = UUID(resp.json()["id"])
+    await set_premise_status(str(premise_id), "available")
 
     # Fund the renter directly in the DB so the tests don't depend on /top-up.
     await db.execute(
@@ -160,6 +161,7 @@ async def test_create_double_bookings(concurrent_client: AsyncClient, db_session
     )
     assert premise_response.status_code in (200, 201), premise_response.text
     premise_id = premise_response.json()["id"]
+    await set_premise_status(premise_id, "available")
 
     today = date.today()
     payload = {
@@ -412,6 +414,7 @@ async def test_same_dates_on_another_premise_are_allowed(client, db_session):
     )
     assert resp.status_code in (200, 201), resp.text
     second_premise_id = UUID(resp.json()["id"])
+    await set_premise_status(str(second_premise_id), "available")
     other = replace(ctx, premise_id=second_premise_id)
 
     first = await _book(client, ctx, d, d + timedelta(days=2))

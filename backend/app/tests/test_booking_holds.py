@@ -22,6 +22,7 @@ from tests.helpers import (
     get_balance,
     hold,
     register_and_login,
+    set_premise_status,
     top_up,
 )
 
@@ -369,3 +370,67 @@ async def test_booking_works_when_redis_is_down(client, db_session):
     pay = await client.post(f"/api/bookings/{booking_id}/pay", headers=ctx.renter)
 
     assert pay.status_code == 200, pay.text
+
+
+async def _balances(client: AsyncClient, ctx: Ctx) -> tuple[Decimal, Decimal]:
+    """Return the balances of the renter and the landlord."""
+    return (
+        await get_balance(client, ctx.renter),
+        await get_balance(client, ctx.landlord),
+    )
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("status", ["pending", "cancelled", "archived"])
+async def test_hold_on_unavailable_premise_is_rejected(client, db_session, status):
+    """No booking is created and no money moves."""
+    ctx = await _setup(client)
+    await set_premise_status(ctx.premise_id, status)
+    before = await _balances(client, ctx)
+
+    resp = await hold(client, ctx.renter, ctx.premise_id, D, D + timedelta(days=2))
+
+    assert resp.status_code == 400, resp.text
+    assert "unavailable status" in resp.json()["detail"]
+    assert await db_session.scalar(select(func.count()).select_from(Booking)) == 0
+    assert await _balances(client, ctx) == before
+
+
+async def _assert_pay_is_rejected(client, db: AsyncSession, ctx: Ctx, booking_id: str):
+    """Paying gives 400 and rolls back the confirmation and the deduction."""
+    before = await _balances(client, ctx)
+
+    resp = await client.post(f"/api/bookings/{booking_id}/pay", headers=ctx.renter)
+
+    assert resp.status_code == 400, resp.text
+    # Not the other 400 of this endpoint, "Insufficient funds".
+    assert "unavailable status" in resp.json()["detail"]
+    assert await _status(db, booking_id) == "pending"
+    assert await _payments(db) == 0
+    assert await _balances(client, ctx) == before
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("status", ["pending", "cancelled"])
+async def test_pay_for_unavailable_premise_is_rejected(client, db_session, status):
+    """A hold cannot be paid while its premise is not available."""
+    ctx = await _setup(client)
+    resp = await hold(client, ctx.renter, ctx.premise_id, D, D + timedelta(days=2))
+    assert resp.status_code == 201, resp.text
+    await set_premise_status(ctx.premise_id, status)
+
+    await _assert_pay_is_rejected(client, db_session, ctx, resp.json()["id"])
+
+
+@pytest.mark.anyio
+async def test_pay_after_landlord_archived_the_premise_is_rejected(client, db_session):
+    """The landlord archives the premise between the hold and the payment."""
+    ctx = await _setup(client)
+    resp = await hold(client, ctx.renter, ctx.premise_id, D, D + timedelta(days=2))
+    assert resp.status_code == 201, resp.text
+    archived = await client.patch(
+        f"/api/premises/my-premises/{ctx.premise_id}/archive", headers=ctx.landlord
+    )
+    assert archived.status_code == 200, archived.text
+
+    await _assert_pay_is_rejected(client, db_session, ctx, resp.json()["id"])

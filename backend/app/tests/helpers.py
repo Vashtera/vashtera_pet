@@ -96,7 +96,7 @@ async def register_and_login(client: AsyncClient, name: str) -> dict[str, str]:
     return auth_header(token)
 
 
-async def _set_premise_status(premise_id: str, status: str) -> None:
+async def set_premise_status(premise_id: str, status: str) -> None:
     """Write the status directly, through the session of the active client fixture."""
     async for session in app.dependency_overrides[get_db]():
         await session.execute(
@@ -118,7 +118,7 @@ async def create_premise(
     )
     assert resp.status_code == 201, resp.text
     premise_id = resp.json()["id"]
-    await _set_premise_status(premise_id, status)
+    await set_premise_status(premise_id, status)
     return premise_id
 
 
