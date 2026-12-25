@@ -10,8 +10,15 @@ services:
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
       REDIS_URL: redis://redis:6379/0
       LOG_TO_FILE: "false"
+      # uvicorn believes X-Forwarded-For only from this address: our nginx.
+      FORWARDED_ALLOW_IPS: 172.30.0.10
+    # Only for development on this machine (API docs, Vite). Other machines
+    # must go through nginx.
     ports:
-      - 8000:8000
+      - 127.0.0.1:8000:8000
+    networks:
+      - default
+      - proxy
     # Python is already in the image, so no curl is needed for the check.
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
@@ -31,6 +38,10 @@ services:
       context: ./frontend
     ports:
       - 8080:8080
+    networks:
+      proxy:
+        # Fixed, because the backend trusts exactly this address.
+        ipv4_address: 172.30.0.10
     depends_on:
       backend:
         condition: service_healthy
@@ -64,6 +75,14 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+
+networks:
+  # Only nginx and the backend; nginx does not see the database and Redis.
+  proxy:
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
+
 volumes:
   db-data:
   redis_data:

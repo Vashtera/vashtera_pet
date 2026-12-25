@@ -47,4 +47,6 @@ COPY . .
 EXPOSE 8000
 
 # Run the application.
-CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
+# The access log would contain client IP addresses; nginx logs the requests without them.
+# Which proxy may set X-Forwarded-For comes from FORWARDED_ALLOW_IPS (see compose.yaml).
+CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]

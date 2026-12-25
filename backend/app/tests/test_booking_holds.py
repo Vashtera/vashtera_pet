@@ -390,7 +390,7 @@ async def test_hold_on_unavailable_premise_is_rejected(client, db_session, statu
 
     resp = await hold(client, ctx.renter, ctx.premise_id, D, D + timedelta(days=2))
 
-    assert resp.status_code == 400, resp.text
+    assert resp.status_code == 409, resp.text
     assert "unavailable status" in resp.json()["detail"]
     assert await db_session.scalar(select(func.count()).select_from(Booking)) == 0
     assert await _balances(client, ctx) == before
@@ -402,8 +402,8 @@ async def _assert_pay_is_rejected(client, db: AsyncSession, ctx: Ctx, booking_id
 
     resp = await client.post(f"/api/bookings/{booking_id}/pay", headers=ctx.renter)
 
-    assert resp.status_code == 400, resp.text
-    # Not the other 400 of this endpoint, "Insufficient funds".
+    assert resp.status_code == 409, resp.text
+    # Not the other 409 of this endpoint, "Insufficient funds".
     assert "unavailable status" in resp.json()["detail"]
     assert await _status(db, booking_id) == "pending"
     assert await _payments(db) == 0

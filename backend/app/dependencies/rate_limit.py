@@ -1,4 +1,5 @@
 import hashlib
+import hmac
 import logging
 from typing import Annotated
 
@@ -39,28 +40,39 @@ async def limit_booking_creation(
         )
 
 
+def hash_ip(ip: str) -> str:
+    """Return a keyed hash of an IP address, safe for Redis keys and logs.
+
+    A plain hash is not enough: there are only about 4 billion IPv4 addresses,
+    so anyone could hash them all and compare. ``SECRET_KEY`` prevents that.
+    """
+    key = settings.secret_key.get_secret_value().encode()
+    return hmac.new(key, ip.encode(), hashlib.sha256).hexdigest()
+
+
 async def limit_forgot_password(
     # Same parameter name as in the endpoint, so both read one request body.
     request_data: ForgotPasswordRequest,
     request: Request,
     cache: Annotated[RedisCacheBackend, Depends(get_cache)],
 ) -> None:
-    """Allow a few password reset requests per client host and email address in each window.
+    """Allow a few password reset requests per IP address and per email address.
 
-    Every address and host's is counted, registered or not, so a 429 does not reveal
-    whether an account exists. The key holds a hash, because Redis keys are
+    The IP is checked first. A blocked IP stops here, so it cannot use up the
+    limit of somebody else's email.
+
+    Every address is counted, registered or not, so a 429 does not reveal
+    whether an account exists. The keys hold hashes, because Redis keys are
     written to the log when Redis is down. In that case the request is allowed.
 
+    ``request.client`` is the real client only if uvicorn trusts the proxy in
+    front of it, see docs/rate_limiting.md.
+
     Raises:
-        HTTPException: 404 if client not found
-        HTTPException: 429 if there were too many requests for this address.
+        HTTPException: 404 if the client address is unknown.
+        HTTPException: 429 if there were too many requests from this IP address
+            or for this email address.
     """
-    email_hash = hashlib.sha256(request_data.email.lower().encode()).hexdigest()
-    allowed = await cache.allow_request(
-        f"rate:forgot-password:{email_hash}",
-        limit=settings.forgot_password_rate_limit,
-        window_seconds=settings.forgot_password_rate_window_seconds,
-    )
     client = request.client
     if client is None:
         logger.warning("Client not found")
@@ -68,13 +80,25 @@ async def limit_forgot_password(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Client not found",
         )
-    allowed_ip = await cache.allow_request(
-        f"rate:forgot-password-ip:{client.host}",
+    ip_hash = hash_ip(client.host)
+    if not await cache.allow_request(
+        f"rate:forgot-password-ip:{ip_hash}",
         limit=settings.forgot_password_rate_limit,
         window_seconds=settings.forgot_password_rate_window_seconds,
-    )
-    if not allowed or not allowed_ip:
-        logger.warning("Password reset rate limit exceeded from ip: %s", client.host)
+    ):
+        logger.warning("Password reset limit exceeded: ip_hash=%s", ip_hash)
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many reset requests from your network. Please try again later.",
+        )
+
+    email_hash = hashlib.sha256(request_data.email.lower().encode()).hexdigest()
+    if not await cache.allow_request(
+        f"rate:forgot-password:{email_hash}",
+        limit=settings.forgot_password_rate_limit,
+        window_seconds=settings.forgot_password_rate_window_seconds,
+    ):
+        logger.warning("Password reset limit exceeded: email_hash=%s", email_hash)
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             detail="Too many reset requests for this email. Please try again later.",

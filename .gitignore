@@ -227,3 +227,7 @@ pyrightconfig.json
 # Ignore all local history of files
 .history
 .ionide
+
+# doc files
+docs
+docs/*

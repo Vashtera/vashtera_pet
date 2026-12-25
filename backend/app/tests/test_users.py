@@ -6,7 +6,8 @@ from decimal import Decimal
 import pytest
 from cache.redis import RedisCacheBackend, get_cache
 from core.config import settings
-from httpx import ASGITransport, AsyncClient
+from dependencies.rate_limit import hash_ip
+from httpx import ASGITransport, AsyncClient, Response
 from main import app
 from tests.helpers import (
     auth_header,
@@ -18,6 +19,7 @@ from tests.helpers import (
     register_and_login,
     top_up,
 )
+from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 
 D = date.today() + timedelta(days=10)
 
@@ -164,14 +166,23 @@ async def _forgot(client, email: str) -> int:
     return resp.status_code
 
 
-async def _forgot_from(ip: str, email: str) -> int:
-    """Like ``_forgot``, but the request comes from the given IP address.
+async def _post_forgot(
+    ip: str, email: str, *, asgi_app=app, headers: dict[str, str] | None = None
+) -> Response:
+    """POST /api/users/forgot-password over a connection from the given IP.
 
     The ``client`` fixture must be active: it sets the database override.
     """
-    transport = ASGITransport(app=app, client=(ip, 12345))
+    transport = ASGITransport(app=asgi_app, client=(ip, 12345))
     async with AsyncClient(transport=transport, base_url="http://test") as client:
-        return await _forgot(client, email)
+        return await client.post(
+            "/api/users/forgot-password", json={"email": email}, headers=headers
+        )
+
+
+async def _forgot_from(ip: str, email: str) -> int:
+    """Like ``_forgot``, but the request comes from the given IP address."""
+    return (await _post_forgot(ip, email)).status_code
 
 
 @pytest.mark.anyio
@@ -242,6 +253,85 @@ async def test_forgot_password_ips_are_counted_separately(
     assert await _forgot_from("10.0.0.1", "two@example.com") == 429
     assert await _forgot_from("10.0.0.2", "ann@example.com") == 202
     assert sent_emails == ["ann@example.com"]
+
+
+@pytest.mark.anyio
+async def test_blocked_ip_does_not_use_up_the_email_limit(
+    client, db_session, sent_emails, monkeypatch
+):
+    """An attacker with one IP address cannot lock the victim out."""
+    monkeypatch.setattr(settings, "forgot_password_rate_limit", 1)
+    await create_test_user(client, email="victim@example.com")
+    assert await _forgot_from("10.0.0.1", "one@example.com") == 202
+
+    for _ in range(3):
+        assert await _forgot_from("10.0.0.1", "victim@example.com") == 429
+
+    assert await _forgot_from("10.0.0.2", "victim@example.com") == 202
+    assert sent_emails == ["victim@example.com"]
+
+
+@pytest.mark.anyio
+async def test_forgot_password_429_names_the_limit(client, db_session, monkeypatch):
+    """The message says whether the IP address or the email is limited."""
+    monkeypatch.setattr(settings, "forgot_password_rate_limit", 1)
+    await _post_forgot("10.0.0.1", "ann@example.com")
+
+    by_ip = await _post_forgot("10.0.0.1", "bob@example.com")
+    by_email = await _post_forgot("10.0.0.2", "ann@example.com")
+
+    assert by_ip.status_code == by_email.status_code == 429
+    assert "from your network" in by_ip.json()["detail"]
+    assert "for this email" in by_email.json()["detail"]
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("redis_down", [False, True])
+async def test_forgot_password_does_not_log_or_store_the_ip(
+    client, db_session, test_cache, monkeypatch, caplog, redis_down
+):
+    """Logs and Redis keys hold only a hash, also when Redis is down."""
+    monkeypatch.setattr(settings, "forgot_password_rate_limit", 0)
+    if redis_down:
+        app.dependency_overrides[get_cache] = lambda: RedisCacheBackend(
+            "redis://127.0.0.1:1/0"  # nothing listens on port 1
+        )
+
+    status = await _forgot_from("203.0.113.7", "ann@example.com")
+
+    assert status == (202 if redis_down else 429)
+    assert hash_ip("203.0.113.7") in caplog.text
+    assert "203.0.113.7" not in caplog.text
+    keys = await test_cache.redis.keys("*")
+    assert not any("203.0.113.7" in str(key) for key in keys)
+
+
+NGINX = "172.30.0.10"  # FORWARDED_ALLOW_IPS in compose.yaml
+
+
+@pytest.mark.anyio
+async def test_forwarded_ip_is_used_only_from_our_proxy(
+    client, db_session, monkeypatch
+):
+    """Behind nginx clients are counted apart; a direct client cannot fake its IP."""
+    monkeypatch.setattr(settings, "forgot_password_rate_limit", 1)
+    behind_proxy = ProxyHeadersMiddleware(app, trusted_hosts=NGINX)
+
+    async def forgot(peer: str, forwarded_for: str, email: str) -> int:
+        resp = await _post_forgot(
+            peer,
+            email,
+            asgi_app=behind_proxy,
+            headers={"X-Forwarded-For": forwarded_for},
+        )
+        return resp.status_code
+
+    assert await forgot(NGINX, "203.0.113.1", "a@example.com") == 202
+    assert await forgot(NGINX, "203.0.113.2", "b@example.com") == 202
+    assert await forgot(NGINX, "203.0.113.1", "c@example.com") == 429
+
+    assert await forgot("172.30.0.99", "198.51.100.1", "d@example.com") == 202
+    assert await forgot("172.30.0.99", "198.51.100.2", "e@example.com") == 429
 
 
 @pytest.mark.anyio

@@ -89,7 +89,7 @@ Several layers, from strongest to weakest:
 
 ## Role of Redis
 
-Redis stores the last 5 searches and the viewed-premises history per signed-in user, a view counter per premise, and fixed-window rate limits on `POST /api/bookings` (per user) and on password reset requests (per email address). **It is never needed for correctness.** If Redis is down, errors are logged and the features degrade (empty histories, views shown as 0, rate limits skipped). The real protection against hold spam is the cap on active holds in PostgreSQL.
+Redis stores the last 5 searches and the viewed-premises history per signed-in user, a view counter per premise, and fixed-window rate limits on `POST /api/bookings` (per user) and on password reset requests (per IP address and per email address, see [docs/rate_limiting.md](docs/rate_limiting.md)). **It is never needed for correctness.** If Redis is down, errors are logged and the features degrade (empty histories, views shown as 0, rate limits skipped). The real protection against hold spam is the cap on active holds in PostgreSQL.
 
 ## Quick start with Docker
 
