@@ -30,7 +30,7 @@ class Settings(BaseSettings):
     mail_from: str = "noreply@example.com"
     mail_use_tls: bool = True
 
-    frontend_url: str = "http://localhost:8000"
+    frontend_url: str
 
     # S3 Configuration
     s3_bucket_name: str

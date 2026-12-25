@@ -1,10 +1,10 @@
 from email.message import EmailMessage
 
 import aiosmtplib
-from core.config import settings
+from core.config import BASE_DIR, settings
 from fastapi.templating import Jinja2Templates
 
-templates = Jinja2Templates(directory="templates")
+templates = Jinja2Templates(directory=BASE_DIR / "templates")
 
 
 async def send_email(
