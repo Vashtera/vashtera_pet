@@ -28,3 +28,15 @@ it.each([PremiseCard, ViewedCard])("marks only archived premises", (Card) => {
   rerender(card("available"));
   expect(screen.queryByText(en.premise.archived)).not.toBeInTheDocument();
 });
+
+it.each([
+  ["pending", en.premise.awaitingApproval],
+  ["cancelled", en.premise.rejected],
+])("tells the owner that a %s premise is: %s", (status, label) => {
+  render(
+    <MemoryRouter>
+      <PremiseCard premise={premise(status)} />
+    </MemoryRouter>,
+  );
+  expect(screen.getByText(label)).toBeInTheDocument();
+});

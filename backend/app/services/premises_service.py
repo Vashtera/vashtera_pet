@@ -1,4 +1,5 @@
 import logging
+from typing import NoReturn
 from uuid import UUID
 
 from cache.redis import RedisCacheBackend
@@ -9,6 +10,7 @@ from repositories.premises_repo import PremiseRepo
 from schemas.premises_scheme import (
     AddressCreate,
     FeatureCreate,
+    PendingPremisePage,
     PremiseCreate,
     PremisePage,
     PremisePhotoResponse,
@@ -346,6 +348,22 @@ class PremiseService:
         await self.session.update_premise_by_id(premise_id, premise_data)
         return premise
 
+    async def list_pending(self, limit: int, offset: int) -> PendingPremisePage:
+        """Return one page of premises awaiting approval, oldest first."""
+        premises, total = await self.session.list_pending(limit, offset)
+        items = [PremiseResponse.model_validate(p) for p in premises]
+        await self.cache.fill_views(items)
+        return PendingPremisePage(items=items, total=total, limit=limit, offset=offset)
+
+    @staticmethod
+    def _raise_not_pending(premise_id: UUID) -> NoReturn:
+        """Raise 409: the premise was already approved, rejected or archived."""
+        logger.warning("Moderation rejected: not pending, premise_id=%s", premise_id)
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="This premise is no longer awaiting approval.",
+        )
+
     async def update_premise_status_to_available(self, premise_id: UUID) -> None:
         premise = await self.session.get_premise_by_id(premise_id)
         if not premise:
@@ -357,7 +375,8 @@ class PremiseService:
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="Premise not found",
             )
-        await self.session.update_premise_status_to_available(premise_id)
+        if not await self.session.update_premise_status_to_available(premise_id):
+            self._raise_not_pending(premise_id)
 
     async def update_premise_status_to_cancelled(self, premise_id: UUID) -> None:
         premise = await self.session.get_premise_by_id(premise_id)
@@ -370,7 +389,8 @@ class PremiseService:
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="Premise not found",
             )
-        await self.session.update_premise_status_to_cancelled(premise_id)
+        if not await self.session.update_premise_status_to_cancelled(premise_id):
+            self._raise_not_pending(premise_id)
 
     async def update_premise_status_to_archived(
         self, premise_id: UUID, landlord_id: UUID

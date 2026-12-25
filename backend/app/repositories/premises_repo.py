@@ -138,6 +138,29 @@ class PremiseRepo:
         result = await self.session.execute(stmt)
         return list(result.scalars().all()), total
 
+    async def list_pending(self, limit: int, offset: int) -> tuple[list[Premise], int]:
+        """Return one page of pending premises, oldest first, and their total."""
+        pending = Premise.status == PremiseStatuses.PENDING
+        total = await self.session.scalar(
+            select(func.count()).select_from(Premise).where(pending)
+        )
+        stmt = (
+            select(Premise)
+            .where(pending)
+            .options(
+                selectinload(Premise.landlord),
+                selectinload(Premise.address),
+                selectinload(Premise.feature),
+                selectinload(Premise.photos),
+            )
+            # Premise.id as a tie-breaker keeps pages stable.
+            .order_by(Premise.created_at, Premise.id)
+            .limit(limit)
+            .offset(offset)
+        )
+        result = await self.session.execute(stmt)
+        return list(result.scalars().all()), total
+
     async def get_statuses(self, premise_ids: Collection[UUID]) -> dict[UUID, str]:
         """Return the current status of each premise that still exists."""
         stmt = select(Premise.id, Premise.status).where(Premise.id.in_(premise_ids))
@@ -290,23 +313,35 @@ class PremiseRepo:
         result = await self.session.execute(stmt)
         return result.scalars().first()
 
-    async def update_premise_status_to_available(self, premise_id: UUID) -> None:
+    async def update_premise_status_to_available(self, premise_id: UUID) -> bool:
+        """Set a ``pending`` premise's status to ``available`` and commit.
+
+        Returns:
+            True if the premise was approved, False if it was no longer pending.
+        """
         stmt = (
             update(Premise)
             .where(Premise.id == premise_id, Premise.status == PremiseStatuses.PENDING)
             .values(status=PremiseStatuses.AVAILABLE)
         )
-        await self.session.execute(stmt)
+        result = await self.session.execute(stmt)
         await self.session.commit()
+        return result.rowcount == 1
 
-    async def update_premise_status_to_cancelled(self, premise_id: UUID) -> None:
+    async def update_premise_status_to_cancelled(self, premise_id: UUID) -> bool:
+        """Set a ``pending`` premise's status to ``cancelled`` and commit.
+
+        Returns:
+            True if the premise was rejected, False if it was no longer pending.
+        """
         stmt = (
             update(Premise)
             .where(Premise.id == premise_id, Premise.status == PremiseStatuses.PENDING)
             .values(status=PremiseStatuses.CANCELLED)
         )
-        await self.session.execute(stmt)
+        result = await self.session.execute(stmt)
         await self.session.commit()
+        return result.rowcount == 1
 
     async def update_premise_status_to_archived(
         self, premise_id: UUID, landlord_id: UUID

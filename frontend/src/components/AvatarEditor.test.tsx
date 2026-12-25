@@ -19,6 +19,7 @@ const me: User = {
   image_file: null,
   image_path: "/static/profile_pics/default.png",
   balance: "0.00",
+  role: "user",
 };
 
 function setup(user = me) {

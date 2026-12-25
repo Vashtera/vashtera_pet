@@ -966,6 +966,24 @@ button.thumb[aria-pressed="true"] {
   color: #fff;
   font-family: "Onest", system-ui, sans-serif;
 }
+.status-rejected {
+  background: #fdf0ee;
+  color: var(--error);
+}
+:is(h1, h3) .status {
+  display: inline-block;
+  vertical-align: middle;
+  font-family: "Onest", system-ui, sans-serif;
+}
+/* Stays in view, because the button may be far down the list. */
+.moderation-error {
+  position: sticky;
+  top: 0.5rem;
+  z-index: 5;
+}
+.moderation-title {
+  margin: 0;
+}
 
 .demo-badge {
   z-index: 20;

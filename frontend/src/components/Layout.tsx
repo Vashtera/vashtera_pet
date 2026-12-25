@@ -4,7 +4,7 @@ import { Link, Outlet, useNavigate } from "react-router";
 import { api } from "../api/client";
 import { check } from "../api/errors";
 import { en } from "../i18n/en";
-import { ME_KEY, useMe } from "../lib/auth";
+import { ME_KEY, isModerator, useMe } from "../lib/auth";
 import { formatMoney } from "../lib/format";
 
 /** Header with navigation and the account area, plus the routed page below it. */
@@ -40,6 +40,7 @@ export function Layout() {
               <>
                 <Link to="/my/bookings">{en.nav.myBookings}</Link>
                 <Link to="/landlord">{en.nav.landlord}</Link>
+                {isModerator(me) && <Link to="/moderation">{en.nav.moderation}</Link>}
                 <Link to="/top-up" className="balance">
                   {en.nav.balance}: {formatMoney(me.balance)} {en.common.currency}
                 </Link>

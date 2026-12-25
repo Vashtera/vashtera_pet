@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, Query, UploadFile, status
 from schemas.premises_scheme import (
     AddressCreate,
     FeatureCreate,
+    PendingPremisePage,
     PremiseCreate,
     PremisePage,
     PremisePhotoResponse,
@@ -72,6 +73,20 @@ async def search_premises(
     """
     user_id = current_user.id if current_user else None
     return await db.search_premises(filters, user_id)
+
+
+# Declared before "/{premise_id}", which would otherwise take "pending" as an id.
+@router.get(
+    "/pending", response_model=PendingPremisePage, status_code=status.HTTP_200_OK
+)
+async def list_pending_premises(
+    current_moderator: CurrentModerator,
+    limit: Annotated[int, Query(ge=1, le=50)] = 20,
+    offset: Annotated[int, Query(ge=0)] = 0,
+    db: PremiseService = Depends(get_premise_service),
+):
+    """List the premises awaiting approval, oldest first. Moderators only."""
+    return await db.list_pending(limit, offset)
 
 
 @router.get(

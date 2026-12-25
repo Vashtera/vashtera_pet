@@ -9,6 +9,7 @@ import { ArchivedLabel } from "../components/ArchivedLabel";
 import { ErrorText } from "../components/ErrorText";
 import { Lightbox } from "../components/Lightbox";
 import { Photo } from "../components/Photo";
+import { ReviewLabel } from "../components/ReviewLabel";
 import { en } from "../i18n/en";
 import {
   IMAGE_TYPES,
@@ -119,6 +120,7 @@ export function PremisePhotosPage() {
       <h1>
         {t.title}: {premise.address.street}, {premise.address.city}{" "}
         <ArchivedLabel status={premise.status} />
+        <ReviewLabel status={premise.status} />
       </h1>
       <p className="muted">{t.help(photos.length, MAX_PREMISE_PHOTOS)}</p>
 

@@ -124,3 +124,12 @@ class PremisePage(BaseModel):
     total: int
     limit: int
     offset: int
+
+
+class PendingPremisePage(BaseModel):
+    """One page of premises awaiting approval plus their total number."""
+
+    items: list[PremiseResponse]
+    total: int
+    limit: int
+    offset: int

@@ -9,6 +9,7 @@ import { ArchivedLabel } from "../components/ArchivedLabel";
 import { DateRangeField } from "../components/DateRangeField";
 import { ErrorText } from "../components/ErrorText";
 import { Gallery } from "../components/Gallery";
+import { ReviewLabel } from "../components/ReviewLabel";
 import { Loading } from "../components/States";
 import { en } from "../i18n/en";
 import { useMe } from "../lib/auth";
@@ -62,6 +63,7 @@ export function PremisePage() {
     <article className="premise">
       <h1>
         {premiseTitle(p)} <ArchivedLabel status={p.status} />
+        {me?.id === p.landlord.id && <ReviewLabel status={p.status} />}
       </h1>
       <p className="muted">
         {p.address.district}, {p.address.street} {p.address.house_number ?? ""}, {p.address.city}

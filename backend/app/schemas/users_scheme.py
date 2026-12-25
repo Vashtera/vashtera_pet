@@ -24,6 +24,7 @@ class UserPrivate(UserBase):
     image_path: str
     contact_number: str | None
     balance: Decimal
+    role: str
 
     model_config = ConfigDict(from_attributes=True)
 

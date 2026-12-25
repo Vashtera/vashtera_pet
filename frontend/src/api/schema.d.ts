@@ -35,6 +35,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/premises/pending": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Pending Premises
+         * @description List the premises awaiting approval, oldest first. Moderators only.
+         */
+        get: operations["list_pending_premises_api_premises_pending_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/premises/{premise_id}": {
         parameters: {
             query?: never;
@@ -549,6 +569,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/users/admin/update-role": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update User Role To Moderator */
+        patch: operations["update_user_role_to_moderator_api_users_admin_update_role_patch"];
+        trace?: never;
+    };
     "/api/bookings": {
         parameters: {
             query?: never;
@@ -889,6 +926,20 @@ export interface components {
             /** Image File */
             image_file?: string | null;
         };
+        /**
+         * PendingPremisePage
+         * @description One page of premises awaiting approval plus their total number.
+         */
+        PendingPremisePage: {
+            /** Items */
+            items: components["schemas"]["PremiseResponse"][];
+            /** Total */
+            total: number;
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+        };
         /** PremiseCreate */
         PremiseCreate: {
             /**
@@ -1056,6 +1107,8 @@ export interface components {
             contact_number: string | null;
             /** Balance */
             balance: string;
+            /** Role */
+            role: string;
         };
         /** UserTopUpBalance */
         UserTopUpBalance: {
@@ -1116,6 +1169,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PremisePage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_pending_premises_api_premises_pending_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PendingPremisePage"];
                 };
             };
             /** @description Validation Error */
@@ -1884,6 +1971,39 @@ export interface operations {
                 "application/json": components["schemas"]["UserTopUpBalance"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_user_role_to_moderator_api_users_admin_update_role_patch: {
+        parameters: {
+            query: {
+                user_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {

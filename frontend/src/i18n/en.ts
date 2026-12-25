@@ -20,6 +20,7 @@ export const en = {
     home: "Home",
     myBookings: "My bookings",
     landlord: "My premises",
+    moderation: "Moderation",
     topUp: "Top up",
     signIn: "Sign in",
     signUp: "Sign up",
@@ -89,6 +90,8 @@ export const en = {
   premise: {
     notFound: "This premise does not exist.",
     archived: "Archived",
+    awaitingApproval: "Awaiting approval",
+    rejected: "Rejected",
     chooseDates: "Choose dates",
     hideDates: "Hide dates",
     floorNumber: (n: number) => `floor ${n}`,
@@ -169,6 +172,13 @@ export const en = {
     bookingsTitle: "Bookings of my premises",
     noBookings: "No one has booked your premises yet.",
     managePhotos: (count: number) => (count ? `Edit photos (${count})` : "Add photos"),
+  },
+  moderation: {
+    title: "Premises awaiting approval",
+    empty: "No premises are waiting for approval.",
+    approve: "Approve",
+    reject: "Reject",
+    confirmReject: "Reject this premise? You cannot undo this.",
   },
   topUp: {
     title: "Top up balance",

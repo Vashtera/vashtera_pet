@@ -123,3 +123,22 @@ describe("PremisePage booking dates", () => {
     ).toBeInTheDocument();
   });
 });
+
+describe("PremisePage approval label", () => {
+  it.each([
+    ["u1", true],
+    ["u2", false],
+  ])("user %s sees it: %s (only the owner does)", async (id, shown) => {
+    get.mockImplementation((path: string) =>
+      Promise.resolve({
+        data:
+          path === "/api/users/me"
+            ? { id, username: "ann", balance: "0.00", role: "user" }
+            : { ...premise, status: "pending" },
+        response: new Response(null, { status: 200 }),
+      }),
+    );
+    await openPage();
+    expect(screen.queryAllByText(en.premise.awaitingApproval)).toHaveLength(shown ? 1 : 0);
+  });
+});

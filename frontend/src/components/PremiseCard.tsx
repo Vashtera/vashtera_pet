@@ -5,6 +5,7 @@ import { en } from "../i18n/en";
 import { formatPrice, premiseTitle } from "../lib/format";
 import { ArchivedLabel } from "./ArchivedLabel";
 import { Photo } from "./Photo";
+import { ReviewLabel } from "./ReviewLabel";
 
 /** Photo-first card used in search results and "my premises". */
 export function PremiseCard({ premise }: { premise: ShortPremise }) {
@@ -14,6 +15,7 @@ export function PremiseCard({ premise }: { premise: ShortPremise }) {
       <Photo url={premise.photos[0]?.url} alt="" />
       <h3>
         {premiseTitle(premise)} <ArchivedLabel status={premise.status} />
+        <ReviewLabel status={premise.status} />
       </h3>
       <p className="muted">
         {address.district}, {address.city}
