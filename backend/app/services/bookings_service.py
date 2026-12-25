@@ -323,6 +323,16 @@ class BookingService:
                 )
 
             premise = await self.premise_repo.get_premise_by_id(premise_id)
+            if premise.status != PremiseStatuses.AVAILABLE:
+                logger.warning(
+                    "Booking rejected: user tried book premise with unavailable status, premise_id=%s, user_id=%s",
+                    premise.id,
+                    renter_id,
+                )
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="You cannot book premise with unavailable status",
+                )
             payment = await self.payment_repo.create_payment(
                 PaymentCreate(
                     from_user_id=renter_id,
