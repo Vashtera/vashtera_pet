@@ -126,13 +126,12 @@ export const en = {
     cancel: "Cancel booking",
     cancelling: "Cancelling…",
     holdInfo: "The dates are held for you. Nothing is charged until you press Pay.",
+    noRefundToday: "Check-in is today: if you pay now, the payment cannot be refunded.",
     expiredTitle: "Your hold has expired",
     expiredText:
       "The time to pay ran out and the dates were released. You can try again from the premise page.",
     backToPremise: "Back to the premise",
     paidTitle: "Booking confirmed",
-    paidText:
-      "The payment is held until check-in. If you cancel before the check-in date you get a full refund.",
     cancelledTitle: "Booking cancelled",
     completedTitle: "Booking completed",
     insufficient: "Your balance is too low to pay for this booking.",

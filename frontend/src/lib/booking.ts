@@ -1,4 +1,5 @@
 import type { BookingStatus } from "../api/types";
+import { en } from "../i18n/en";
 
 export type BookingView =
   "holding" | "timed-out" | "confirmed" | "completed" | "cancelled" | "expired";
@@ -17,4 +18,9 @@ export function bookingView(status: BookingStatus, remaining: number): BookingVi
 /** True if cancelling a paid booking today still gives a full refund (before the check-in date). */
 export function refundsInFull(dateFrom: string, todayIso: string): boolean {
   return todayIso < dateFrom; // ISO dates compare correctly as text
+}
+
+/** What cancelling a paid booking today does with the money, as text for the renter. */
+export function cancelRefundNote(dateFrom: string, todayIso: string): string {
+  return refundsInFull(dateFrom, todayIso) ? en.myBookings.refundBefore : en.myBookings.refundAfter;
 }

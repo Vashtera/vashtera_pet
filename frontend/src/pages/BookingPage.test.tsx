@@ -4,6 +4,8 @@ import { MemoryRouter, Route, Routes } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Booking } from "../api/types";
+import { en } from "../i18n/en";
+import { todayIso } from "../lib/dates";
 
 const get = vi.fn();
 const post = vi.fn();
@@ -81,5 +83,32 @@ describe("BookingPage", () => {
     respond({ status: "confirmed", seconds_left: 0 });
     renderPage();
     expect(await screen.findByText(/booking confirmed/i)).toBeInTheDocument();
+  });
+
+  it("promises a full refund for a paid booking before the check-in date", async () => {
+    respond({ status: "confirmed", seconds_left: 0 });
+    renderPage();
+    expect(await screen.findByText(en.myBookings.refundBefore)).toBeInTheDocument();
+  });
+
+  it("promises no refund for a paid booking on the check-in date", async () => {
+    respond({ status: "confirmed", seconds_left: 0, date_from: todayIso() });
+    renderPage();
+    expect(await screen.findByText(en.myBookings.refundAfter)).toBeInTheDocument();
+    expect(screen.queryByText(/full refund/i)).not.toBeInTheDocument();
+  });
+
+  it("warns before payment that a check-in today cannot be refunded", async () => {
+    respond({ date_from: todayIso() });
+    renderPage();
+    expect(await screen.findByText(en.booking.noRefundToday)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /pay now/i })).toBeEnabled();
+  });
+
+  it("shows no refund warning for a hold with a later check-in", async () => {
+    respond({});
+    renderPage();
+    await screen.findByRole("button", { name: /pay now/i });
+    expect(screen.queryByText(en.booking.noRefundToday)).not.toBeInTheDocument();
   });
 });

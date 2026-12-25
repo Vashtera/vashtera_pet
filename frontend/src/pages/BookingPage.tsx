@@ -11,8 +11,8 @@ import { Photo } from "../components/Photo";
 import { Loading } from "../components/States";
 import { en } from "../i18n/en";
 import { ME_KEY } from "../lib/auth";
-import { bookingView } from "../lib/booking";
-import { formatClock, nightsBetween, remainingSeconds } from "../lib/dates";
+import { bookingView, cancelRefundNote, refundsInFull } from "../lib/booking";
+import { formatClock, nightsBetween, remainingSeconds, todayIso } from "../lib/dates";
 import { formatDate, formatMoney, premiseTitle } from "../lib/format";
 
 /** Re-render every second while mounted. */
@@ -120,6 +120,9 @@ export function BookingPage() {
             {t.timeLeft}: <strong>{formatClock(remaining)}</strong>
           </p>
           <p className="muted">{t.holdInfo}</p>
+          {!refundsInFull(booking.date_from, todayIso()) && (
+            <p className="error">{t.noRefundToday}</p>
+          )}
           {insufficient ? (
             <p className="error" role="alert">
               {t.insufficient} <Link to="/top-up">{t.topUpLink}</Link>
@@ -149,7 +152,7 @@ export function BookingPage() {
       {view === "confirmed" && (
         <div role="status">
           <h2>{t.paidTitle}</h2>
-          <p>{t.paidText}</p>
+          <p>{cancelRefundNote(booking.date_from, todayIso())}</p>
           <ErrorText error={cancel.error} />
           <div className="actions">
             <Link to="/my/bookings" className="button">

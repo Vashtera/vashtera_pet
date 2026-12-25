@@ -9,7 +9,7 @@ import { ErrorText } from "../components/ErrorText";
 import { Empty, Loading } from "../components/States";
 import { en } from "../i18n/en";
 import { ME_KEY } from "../lib/auth";
-import { refundsInFull } from "../lib/booking";
+import { cancelRefundNote } from "../lib/booking";
 import { todayIso } from "../lib/dates";
 
 export function MyBookingsPage() {
@@ -37,11 +37,7 @@ export function MyBookingsPage() {
   function actions(b: Booking) {
     if (b.status !== "pending" && b.status !== "confirmed") return null;
     const note =
-      b.status === "pending"
-        ? t.cancelPendingNote
-        : refundsInFull(b.date_from, todayIso())
-          ? t.refundBefore
-          : t.refundAfter;
+      b.status === "pending" ? t.cancelPendingNote : cancelRefundNote(b.date_from, todayIso());
     return (
       <>
         <p className="muted">{note}</p>
@@ -55,7 +51,12 @@ export function MyBookingsPage() {
             className="secondary"
             disabled={cancel.isPending}
             onClick={() => {
-              if (window.confirm(t.confirmCancel)) cancel.mutate(b.id);
+              // Only a paid booking has money to talk about; the date is read at click time.
+              const message =
+                b.status === "confirmed"
+                  ? `${t.confirmCancel}\n\n${cancelRefundNote(b.date_from, todayIso())}`
+                  : t.confirmCancel;
+              if (window.confirm(message)) cancel.mutate(b.id);
             }}
           >
             {en.booking.cancel}
