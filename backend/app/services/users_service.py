@@ -181,3 +181,12 @@ class UserService:
         await self.session.delete_user_reset_token(current_user.id)
 
         await self.db.commit()
+
+    async def update_user_role_to_moderator(self, user_id: UUID) -> None:
+        user = await self.session.get_user_by_id(user_id)
+        if user is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="User doesn't exist",
+            )
+        await self.session.update_user_role_to_moderator(user.id)

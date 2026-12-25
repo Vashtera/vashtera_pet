@@ -168,3 +168,8 @@ class UserRepo:
         )
         result = await self.session.execute(stmt)
         return result.scalars().first()
+
+    async def update_user_role_to_moderator(self, user_id: UUID) -> None:
+        stmt = update(User).where(User.id == user_id).values(role=Roles.MODERATOR)
+        await self.session.execute(stmt)
+        await self.session.commit()

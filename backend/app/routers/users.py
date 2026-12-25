@@ -1,7 +1,9 @@
 from datetime import timedelta
 from typing import Annotated
+from uuid import UUID
 
 from auth import (
+    CurrentAdmin,
     CurrentUser,
     clear_auth_cookie,
     create_access_token,
@@ -270,3 +272,12 @@ async def top_up_balance(
         db - Dependency that passes the user's session to the service
     """
     await db.top_up_balance(user.id, top_up_amount)
+
+
+@router.patch("/admin/update-role", status_code=status.HTTP_200_OK)
+async def update_user_role_to_moderator(
+    user_id: UUID,
+    current_admin: CurrentAdmin,
+    db: UserService = Depends(get_user_service),
+) -> None:
+    await db.update_user_role_to_moderator(user_id)
