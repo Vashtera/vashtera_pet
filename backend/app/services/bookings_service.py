@@ -9,7 +9,7 @@ from fastapi import HTTPException, status
 from models.bookings_model import Booking
 from repositories.bookings_repo import BookingRepo, BookingStatus
 from repositories.payments_repo import PaymentRepo
-from repositories.premises_repo import PremiseRepo
+from repositories.premises_repo import PremiseRepo, PremiseStatuses
 from repositories.users_repo import UserRepo
 from schemas.bookings_scheme import BookingCreate, BookingResponse
 from schemas.payments_scheme import PaymentCreate
@@ -183,6 +183,16 @@ class BookingService:
                 raise HTTPException(
                     status_code=status.HTTP_403_FORBIDDEN,
                     detail="You cannot book your own premise",
+                )
+            if premise.status != PremiseStatuses.AVAILABLE:
+                logger.warning(
+                    "Booking rejected: user tried book premise with unavailable status, premise_id=%s, user_id=%s",
+                    booking.premise_id,
+                    renter_id,
+                )
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="You cannot book premise with unavailable status",
                 )
 
             await self.user_repo.lock_user(renter_id)
