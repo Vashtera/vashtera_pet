@@ -23,6 +23,7 @@ os.environ["S3_REGION"] = "eu-north-1"
 os.environ["S3_ACCESS_KEY_ID"] = "test"
 os.environ["S3_SECRET_ACCESS_KEY"] = "test"
 os.environ["S3_ENDPOINT_URL"] = "http://127.0.0.1:1"  # nothing listens on port 1
+os.environ.setdefault("FRONTEND_URL", "http://localhost:5173")
 from urllib.parse import urlparse
 
 import pytest
