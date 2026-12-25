@@ -310,6 +310,18 @@ class BookingService:
                 await self._raise_cannot_pay(booking_id, renter_id)
             premise_id, total_price = confirmed
 
+            premise = await self.premise_repo.get_premise_for_share(premise_id)
+            if premise.status != PremiseStatuses.AVAILABLE:
+                logger.warning(
+                    "Booking rejected: user tried book premise with unavailable status, premise_id=%s, user_id=%s",
+                    premise.id,
+                    renter_id,
+                )
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="You cannot book premise with unavailable status",
+                )
+
             deducted = await self.payment_repo.balance_deduction(renter_id, total_price)
             if deducted is None:
                 logger.warning(
@@ -322,17 +334,6 @@ class BookingService:
                     detail="Insufficient funds. Please top up your balance.",
                 )
 
-            premise = await self.premise_repo.get_premise_by_id(premise_id)
-            if premise.status != PremiseStatuses.AVAILABLE:
-                logger.warning(
-                    "Booking rejected: user tried book premise with unavailable status, premise_id=%s, user_id=%s",
-                    premise.id,
-                    renter_id,
-                )
-                raise HTTPException(
-                    status_code=status.HTTP_409_CONFLICT,
-                    detail="You cannot book premise with unavailable status",
-                )
             payment = await self.payment_repo.create_payment(
                 PaymentCreate(
                     from_user_id=renter_id,

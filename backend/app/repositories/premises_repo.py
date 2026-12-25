@@ -357,3 +357,10 @@ class PremiseRepo:
         )
         await self.session.execute(stmt)
         await self.session.commit()
+
+    async def get_premise_for_share(self, premise_id: UUID) -> Premise | None:
+        stmt = (
+            select(Premise).where(Premise.id == premise_id).with_for_update(read=True)
+        )
+        result = await self.session.execute(stmt)
+        return result.scalar_one_or_none()
