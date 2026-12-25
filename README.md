@@ -2,6 +2,8 @@
 
 A booking platform for renting premises: landlords list places, renters hold dates, pay from a virtual balance, and the money stays in escrow until the stay.
 
+**Live demo:** <https://vashtera.digital>
+
 [![CI](https://github.com/Vashtera/vashtera_pet/actions/workflows/ci.yaml/badge.svg)](https://github.com/Vashtera/vashtera_pet/actions/workflows/ci.yaml)
 ![Python](https://img.shields.io/badge/python-3.12%2B-blue)
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-blue)
@@ -13,23 +15,37 @@ A booking platform for renting premises: landlords list places, renters hold dat
 
 - **Rent flow:** list a premise, search it, hold dates, pay, cancel.
 - **Accounts:** sign up, sign in and out, profile, change password, reset a forgotten password by email.
-- **Photos:** landlords add and delete premise photos (the first one is the cover), users set an avatar. Files are stored in AWS S3.
+- **Photos:** landlords add and delete premise photos (the first one is the cover), users set an avatar. Uploads are checked, re-encoded to WebP without metadata and stored in AWS S3.
 - **Hold, then pay.** Pressing "Book" creates a `pending` booking that blocks the dates for 15 minutes (configurable). No money moves until you pay. The booking page shows a countdown driven by the server's `seconds_left`.
 - **Search** by city, district, type, price range, rooms, area and availability for a date range, with sorting and pagination.
 - **Histories (Redis):** previous searches and recently viewed premises for signed-in users.
 - **View counter (Redis):** how many times a premise was opened.
 - **Landlord area:** create premises, manage their photos, see your premises and the bookings made on them.
-- **Moderation (API only):** a new premise is `pending`; a moderator can approve or reject it, and the landlord can archive an approved one. Search and booking do not check this status yet.
+- **Moderation:** a new premise is `pending` until a moderator approves or rejects it on the Moderation page. Only `available` premises appear in search and can be booked.
 - **Virtual balance:** top up fake money, pay, get refunds.
+- **Rate limits (Redis):** on creating bookings and on password reset requests.
 - **Background jobs:** expire stale holds and complete finished bookings (APScheduler).
+- **Test data:** a seed script creates fictional premises with photos.
 
 ## Screenshots
 
-_Placeholders: screenshots will be added later._
+Taken from a local run with demo accounts. The pictures of the premises are drawn placeholders.
 
-| Home | Premise | Booking (timer) |
-| --- | --- | --- |
-| `docs/home.png` | `docs/premise.png` | `docs/booking.png` |
+| Home | Search results |
+| --- | --- |
+| ![Home page with the search form](docs/screenshots/home.png) | ![Search results in Almaty](docs/screenshots/search.png) |
+
+| Premise | Booking (timer) |
+| --- | --- |
+| ![Premise page with photos and price](docs/screenshots/premise.png) | ![Booking page with the payment countdown](docs/screenshots/booking.png) |
+
+| My bookings | My premises |
+| --- | --- |
+| ![Renter's bookings](docs/screenshots/my-bookings.png) | ![Landlord's premises](docs/screenshots/landlord.png) |
+
+| Moderation |
+| --- |
+| ![Premises awaiting approval](docs/screenshots/moderation.png) |
 
 ## Architecture
 
@@ -47,7 +63,7 @@ flowchart LR
     API --- Sched
 ```
 
-Apart from loading photos straight from S3, the browser only talks to nginx. Nginx serves the React build and forwards `/api` to FastAPI, so the API is same-origin and the httpOnly auth cookie works without CORS. Code in the backend is layered: `routers` → `services` → `repositories` → `models`; Pydantic schemas live in `schemas/`.
+Apart from loading photos straight from S3, the browser only talks to nginx (on the deployed site, through Caddy, which ends HTTPS). Nginx serves the React build and forwards `/api` to FastAPI, so the API is same-origin and the httpOnly auth cookie works without CORS. Code in the backend is layered: `routers` → `services` → `repositories` → `models`; Pydantic schemas live in `schemas/`.
 
 ## Tech stack
 
@@ -79,24 +95,59 @@ Several layers, from strongest to weakest:
 4. **Expiry is checked inside pay.** `POST /api/bookings/{id}/pay` runs a conditional `UPDATE ... WHERE renter_id = me AND status = 'pending' AND expires_at > now()`. It never depends on the background job.
 5. **Scheduler.** A job marks pending bookings past `expires_at` as `expired` (idempotent conditional update).
 
+## Roles and moderation
+
+A user has one role, stored in `users.role`. Everyone who signs up gets `user`.
+
+| Role | What it adds |
+| --- | --- |
+| `user` | Rent, and also list premises: any signed-in user can be a landlord |
+| `moderator` | The Moderation page: see pending premises, approve or reject them |
+| `admin` | Can give a user the `moderator` role (`PATCH /api/users/admin/update-role`, no UI) |
+| `landlord` | Defined in the code, but nothing assigns or checks it |
+
+No endpoint creates an admin: the first one has to be set directly in the database. An admin is not a moderator and cannot approve premises.
+
+Premise statuses:
+
+| Status | Meaning |
+| --- | --- |
+| `pending` | New, awaiting approval |
+| `available` | Approved: shown in search and bookable |
+| `cancelled` | Rejected by a moderator |
+| `archived` | Archived by its landlord (only from `available`, no UI) |
+
+Premises that are not `available` are hidden from search, and booking them returns **409**. Their page still opens by direct link.
+
 ## Money model (simulated)
 
 - Balances and amounts are `Decimal` / `Numeric`, never floats. The frontend only displays strings sent by the server.
 - Paying deducts the renter's balance and creates a `frozen` payment in **one transaction**. If any step fails, everything rolls back.
 - State changes use conditional updates (for example, only while the payment is still `frozen`), so repeating a request, such as a second cancel, cannot refund twice.
 - **Cancel policy:** cancelling a hold just frees the dates. Cancelling a paid booking before the check-in date refunds the renter in full. On or after the check-in date the landlord receives the total minus the platform commission (5%, `COMMISSION_RATE`).
-- When a stay is finished, the job completes the booking and releases the payment to the landlord minus the commission.
+- When a stay is finished, a daily job (15:00, `Asia/Aqtobe`) completes the booking and releases the payment to the landlord minus the commission.
 
 ## Role of Redis
 
-Redis stores the last 5 searches and the viewed-premises history per signed-in user, a view counter per premise, and fixed-window rate limits on `POST /api/bookings` (per user) and on password reset requests (per IP address and per email address, see [docs/rate_limiting.md](docs/rate_limiting.md)). **It is never needed for correctness.** If Redis is down, errors are logged and the features degrade (empty histories, views shown as 0, rate limits skipped). The real protection against hold spam is the cap on active holds in PostgreSQL.
+Redis stores the last 5 searches and the viewed-premises history per signed-in user, a view counter per premise, and the counters of the rate limits below. **It is never needed for correctness.** If Redis is down, errors are logged and the features degrade (empty histories, views shown as 0, rate limits skipped). The real protection against hold spam is the cap on active holds in PostgreSQL.
+
+## Rate limiting
+
+Fixed-window counters in Redis. Over the limit the API returns **429**; if Redis is down the request is allowed.
+
+| Request | Limit (default) | Counted per |
+| --- | --- | --- |
+| `POST /api/bookings` | 10 per minute | user |
+| `POST /api/users/forgot-password` | 3 per 15 minutes | IP address, and separately email address |
+
+Redis keys hold hashes, not the IP or email. The real client IP reaches the backend through Caddy and nginx, and `X-Forwarded-For` sent by a client is ignored. Details and manual checks (in Russian): [docs/rate_limiting.md](docs/rate_limiting.md).
 
 ## Quick start with Docker
 
 Prerequisites: Docker with Compose.
 
 1. Create your own env file at `backend/app/.env`. It is git-ignored and you manage it yourself. Variable names:
-   - Required by the API: `DATABASE_URL`, `REDIS_URL`, `SECRET_KEY`, `S3_BUCKET_NAME`.
+   - Required by the API: `DATABASE_URL`, `REDIS_URL`, `SECRET_KEY`, `FRONTEND_URL`, `S3_BUCKET_NAME`.
    - Used by `compose.yaml` and the Postgres image: `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`. Compose builds the container's `DATABASE_URL` from them and overrides `REDIS_URL`.
    - Optional (defaults in `core/config.py`): see the table below.
 2. Start everything:
@@ -112,6 +163,20 @@ Prerequisites: Docker with Compose.
    ```
 
 4. Open the app at <http://localhost:8080> and the API docs at <http://localhost:8000/docs>.
+
+### Test data
+
+The seed script creates one regular user, 35 fictional `available` premises (5 each in Aktobe, Astana, Kostanay, Almaty, Aktau, Atyrau and Uralsk) and 80 photos downloaded from Pixabay and uploaded to S3. It needs the migrations applied, a working S3 bucket and your own Pixabay API key. Pass the three variables from your shell:
+
+```bash
+export SEED_EMAIL='you@example.com'
+read -rs SEED_PASSWORD; export SEED_PASSWORD      # at least 8 characters
+read -rs PIXABAY_API_KEY; export PIXABAY_API_KEY
+
+docker compose --env-file backend/app/.env run --rm -e SEED_EMAIL -e SEED_PASSWORD -e PIXABAY_API_KEY backend python -m scripts.seed
+```
+
+Running it again adds only missing premises and photos. An existing account with that email is used only if the password matches and its role is `user`. Do not run two copies at once. Images tagged with people are skipped, but check the result by eye.
 
 ### Environment variables
 
@@ -130,9 +195,9 @@ Prerequisites: Docker with Compose.
 | `MAIL_USERNAME`, `MAIL_PASSWORD` | SMTP login | empty |
 | `MAIL_FROM` | Sender address | `noreply@example.com` |
 | `MAIL_USE_TLS` | Use STARTTLS | `true` |
-| `FRONTEND_URL` | Base URL of the web app, used in the reset link (`http://localhost:8080` with compose, `http://localhost:5173` with Vite) | `http://localhost:8000` |
+| `FRONTEND_URL` | Base URL of the web app, used in the reset link (`http://localhost:8080` with compose, `http://localhost:5173` with Vite) | required |
 | `RESET_TOKEN_EXPIRE_MINUTES` | Reset link lifetime (the email text always says 1 hour) | `60` |
-| `FORGOT_PASSWORD_RATE_LIMIT` | Reset requests per email address per window (Redis) | `3` |
+| `FORGOT_PASSWORD_RATE_LIMIT` | Reset requests per IP address, and per email address, in one window (Redis) | `3` |
 | `FORGOT_PASSWORD_RATE_WINDOW_SECONDS` | Length of that window | `900` |
 | `ALGORITHM` | JWT algorithm | `HS256` |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | Token lifetime | `30` |
@@ -142,6 +207,8 @@ Prerequisites: Docker with Compose.
 | `SCHEDULER_ENABLED` | Run the background jobs | `true` |
 | `COOKIE_SECURE` | Send the auth cookie only over HTTPS (set `true` in production) | `false` |
 | `LOG_TO_FILE` | Log to a file (compose sets `false`) | `true` |
+| `FORWARDED_ALLOW_IPS` | Read by uvicorn: proxy whose `X-Forwarded-*` headers are trusted (compose sets the nginx address) | `127.0.0.1` |
+| `SEED_EMAIL`, `SEED_PASSWORD`, `PIXABAY_API_KEY` | Used only by the seed script | unset |
 
 Tests also need `TEST_DATABASE_URL` (a real PostgreSQL URL) and optionally `TEST_REDIS_URL`.
 
@@ -181,16 +248,42 @@ Backend tests build the schema from the models; `tests/test_schema.py` guards ag
 
 CI (`.github/workflows/ci.yaml`) runs: backend lint and tests against PostgreSQL and Redis service containers, the frontend lint, typecheck, tests and build, and Docker builds of both images.
 
+## Deployment
+
+The live site <https://vashtera.digital> runs on an Ubuntu VPS with the same `compose.yaml`. Caddy is installed on the server itself (not in Docker), gets the HTTPS certificate and forwards to nginx:
+
+```text
+Browser --HTTPS--> Caddy --> 127.0.0.1:8080 (nginx) --> FastAPI --> PostgreSQL, Redis
+```
+
+The `Caddyfile` is not in the repository. This is enough:
+
+```caddy
+vashtera.digital {
+    reverse_proxy 127.0.0.1:8080
+}
+```
+
+- In the server's `backend/app/.env`, set `COOKIE_SECURE` to `true` and `FRONTEND_URL` to the public address.
+- All published ports are bound to `127.0.0.1`, so only Caddy is reachable from outside. Keep it that way: nginx trusts the forwarded client IP on this path.
+- nginx forwards only `/api/` and `/health`, so the API docs are not public.
+- CI does not deploy. After getting new code on the server:
+
+```bash
+docker compose --env-file backend/app/.env up --build -d
+docker compose --env-file backend/app/.env run --rm backend alembic upgrade head
+```
+
 ## API overview
 
-Interactive docs: `/docs` (Swagger UI) and `/openapi.json`.
+Interactive docs, on the backend port (<http://localhost:8000> locally): `/docs` (Swagger UI) and `/openapi.json`.
 
 | Area | Endpoint | Description |
 | --- | --- | --- |
 | Auth | `POST /api/users/auth/sign-up` | Register (phone number is up to 12 characters) |
 | | `POST /api/users/auth/sign-in` | OAuth2 password form (`username` is the email); sets the cookie |
 | | `POST /api/users/auth/sign-out` | Delete the cookie |
-| | `POST /api/users/forgot-password` | Email a reset link (same answer whether or not the account exists) |
+| | `POST /api/users/forgot-password` | Email a reset link (same answer whether or not the account exists; rate limited) |
 | | `POST /api/users/reset-password` | Set a new password with the token from the link |
 | Me | `GET /api/users/me` | Profile and balance |
 | | `POST /api/users/me/top-up` | Add virtual money |
@@ -201,16 +294,18 @@ Interactive docs: `/docs` (Swagger UI) and `/openapi.json`.
 | | `GET /api/users/me/premises/bookings` | Bookings of my premises |
 | | `GET /api/users/me/search-history` | Last searches (Redis) |
 | | `GET /api/users/me/viewed` | Recently viewed premises (Redis) |
-| Premises | `GET /api/premises` | Search, filters, sorting, pagination |
+| Premises | `GET /api/premises` | Search `available` premises: filters, sorting, pagination |
 | | `GET /api/premises/{id}` | Details (records a view for signed-in users) |
 | | `POST /api/premises/new` | Create a premise |
 | | `PATCH` / `DELETE /api/premises/{id}` | Update / delete (landlord only; no UI; a premise with bookings cannot be deleted) |
 | | `POST /api/premises/{id}/photos` | Add a JPEG, PNG or WebP photo (landlord only) |
 | | `DELETE /api/premises/{id}/photos/{photo_id}` | Delete a photo (landlord only) |
 | | `PATCH /api/premises/my-premises/{id}/archive` | Archive an approved premise (landlord only; no UI) |
-| Moderation | `PATCH /api/premises/moderator/premises/{id}/approve` | Approve a pending premise (moderator only; no UI) |
-| | `PATCH /api/premises/moderator/premises/{id}/reject` | Reject a pending premise (moderator only; no UI) |
-| Bookings | `POST /api/bookings` | Create a hold (no money moves) |
+| Moderation | `GET /api/premises/pending` | Premises awaiting approval (moderator only) |
+| | `PATCH /api/premises/moderator/premises/{id}/approve` | Approve a pending premise (moderator only) |
+| | `PATCH /api/premises/moderator/premises/{id}/reject` | Reject a pending premise (moderator only) |
+| Admin | `PATCH /api/users/admin/update-role?user_id=...` | Make a user a moderator (admin only; no UI) |
+| Bookings | `POST /api/bookings` | Create a hold (no money moves; rate limited) |
 | | `GET /api/bookings/{id}` | Read my booking (page reload, countdown) |
 | | `POST /api/bookings/{id}/pay` | Pay a hold |
 | | `POST /api/bookings/{id}/cancel` | Cancel (refund rules above) |
@@ -235,8 +330,10 @@ Interactive docs: `/docs` (Swagger UI) and `/openapi.json`.
 │       ├── utils/             # S3, image processing, email
 │       ├── templates/         # email templates
 │       ├── dependencies/      # rate limits
+│       ├── scripts/           # seed script and its data
 │       └── tests/
-├── alembic/                   # migrations
+├── alembic/, alembic.ini      # migrations
+├── docs/                      # rate limiting notes, screenshots
 ├── frontend/
 │   ├── Dockerfile, nginx.conf
 │   └── src/                   # api/ (typed client), pages/, components/, lib/, i18n/
@@ -250,23 +347,18 @@ Backend modules import each other as top-level packages (`from database import .
 
 - **Holds live only in PostgreSQL**, not Redis: one source of truth, protected by the constraint.
 - **Cookie auth with a same-origin proxy** instead of a token in `localStorage`: JavaScript cannot read the token, so an XSS bug cannot steal it. JWTs cannot be revoked; sign-out only deletes the cookie.
-- **In-process scheduler.** Simple, but with several API replicas every replica would run the jobs (the conditional updates keep it safe, not efficient). The finished-bookings job currently runs every minute; a daily 15:00 cron is planned.
+- **In-process scheduler.** Simple, but with several API replicas every replica would run the jobs (the conditional updates keep it safe, not efficient). If the API is down at 15:00, finished bookings are completed at the next day's run.
 - The `disputes` and `payments` routers exist in the code but are **not mounted**.
 - Searching by `date_from` / `date_to` filters on availability; a single premise page has no availability calendar, so taken dates are reported when you press Book (409).
-- Premise status is not enforced: pending, rejected and archived premises still appear in search and can be booked. No endpoint assigns the moderator role.
-- Known issue: password reset emails are not sent from the Docker image, because the templates folder is looked up relative to the working directory (`/app`).
+- A premise that is not `available` can still be read by its id (search and booking do check the status).
 - Known issue: registering with a phone number that already exists currently returns 500 instead of a clear error.
 
 ## Roadmap (not implemented)
 
 - Real payment provider and idempotency keys for payments.
 - Proper timezone handling (cancel policy compares dates in the server's local time).
-- Daily cron for finishing bookings; moving jobs out of the API process.
+- Moving jobs out of the API process.
 - Premise editing UI, reviews.
-
-## License
-
-TBD (placeholder).
 
 ## About the author
 
