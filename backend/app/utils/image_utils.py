@@ -6,6 +6,7 @@ import struct
 from concurrent.futures import ThreadPoolExecutor
 
 from PIL import Image, ImageOps
+from utils.image_exceptions import ImageTooLargeError, InvalidImageError
 
 # Pillow looks at the content, so the client's file name and type do not matter.
 ALLOWED_FORMATS = ("JPEG", "PNG", "WEBP")
@@ -17,14 +18,6 @@ OUTPUT_CONTENT_TYPE = "image/webp"
 
 # Decoding needs a lot of memory, so only two images are processed at a time.
 _executor = ThreadPoolExecutor(max_workers=2, thread_name_prefix="image")
-
-
-class InvalidImageError(Exception):
-    """The file is not a readable JPEG, PNG or WebP image."""
-
-
-class ImageTooLargeError(Exception):
-    """The image has too many pixels."""
 
 
 def _reencode(data: bytes, max_side: int) -> bytes:

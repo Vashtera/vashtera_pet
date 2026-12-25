@@ -6,6 +6,7 @@ from decimal import Decimal
 import pytest
 from cache.redis import RedisCacheBackend, get_cache
 from core.config import settings
+from httpx import ASGITransport, AsyncClient
 from main import app
 from tests.helpers import (
     auth_header,
@@ -163,11 +164,24 @@ async def _forgot(client, email: str) -> int:
     return resp.status_code
 
 
+async def _forgot_from(ip: str, email: str) -> int:
+    """Like ``_forgot``, but the request comes from the given IP address.
+
+    The ``client`` fixture must be active: it sets the database override.
+    """
+    transport = ASGITransport(app=app, client=(ip, 12345))
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        return await _forgot(client, email)
+
+
 @pytest.mark.anyio
 async def test_forgot_password_is_limited_per_email(
     client, db_session, sent_emails, monkeypatch
 ):
-    """Over the limit: 429 and no email. Letter case does not avoid the limit."""
+    """Over the limit: 429 and no email. Letter case does not avoid the limit.
+
+    Every request has its own IP address, so only the email limit can block it.
+    """
     monkeypatch.setattr(settings, "forgot_password_rate_limit", 2)
     await create_test_user(client, email="ann@example.com")
     await create_test_user(
@@ -175,13 +189,59 @@ async def test_forgot_password_is_limited_per_email(
     )
 
     statuses = [
-        await _forgot(client, email)
-        for email in ("ann@example.com", "ANN@example.com", "ann@example.com")
+        await _forgot_from(f"10.0.0.{n}", email)
+        for n, email in enumerate(
+            ("ann@example.com", "ANN@example.com", "ann@example.com"), start=1
+        )
     ]
 
     assert statuses == [202, 202, 429]
     assert sent_emails == ["ann@example.com"] * 2
-    assert await _forgot(client, "bob@example.com") == 202
+    assert await _forgot_from("10.0.0.4", "bob@example.com") == 202
+
+
+@pytest.mark.anyio
+async def test_forgot_password_ip_within_limit_is_allowed(
+    client, db_session, sent_emails, monkeypatch
+):
+    """One IP address may ask for different emails up to the limit."""
+    monkeypatch.setattr(settings, "forgot_password_rate_limit", 2)
+    await create_test_user(client, email="ann@example.com")
+
+    assert await _forgot_from("10.0.0.1", "ann@example.com") == 202
+    assert await _forgot_from("10.0.0.1", "nobody@example.com") == 202
+    assert sent_emails == ["ann@example.com"]
+
+
+@pytest.mark.anyio
+async def test_forgot_password_ip_over_limit_is_blocked(
+    client, db_session, sent_emails, monkeypatch
+):
+    """Changing the email does not avoid the IP limit, and no email is sent."""
+    monkeypatch.setattr(settings, "forgot_password_rate_limit", 2)
+    await create_test_user(client, email="ann@example.com")
+
+    statuses = [
+        await _forgot_from("10.0.0.1", email)
+        for email in ("one@example.com", "two@example.com", "ann@example.com")
+    ]
+
+    assert statuses == [202, 202, 429]
+    assert sent_emails == []
+
+
+@pytest.mark.anyio
+async def test_forgot_password_ips_are_counted_separately(
+    client, db_session, sent_emails, monkeypatch
+):
+    """A blocked IP address does not block another one."""
+    monkeypatch.setattr(settings, "forgot_password_rate_limit", 1)
+    await create_test_user(client, email="ann@example.com")
+
+    assert await _forgot_from("10.0.0.1", "one@example.com") == 202
+    assert await _forgot_from("10.0.0.1", "two@example.com") == 429
+    assert await _forgot_from("10.0.0.2", "ann@example.com") == 202
+    assert sent_emails == ["ann@example.com"]
 
 
 @pytest.mark.anyio

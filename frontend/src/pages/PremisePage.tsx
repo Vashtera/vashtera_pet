@@ -5,6 +5,7 @@ import { Link, useNavigate, useParams } from "react-router";
 
 import { api } from "../api/client";
 import { ApiError, unwrap } from "../api/errors";
+import { ArchivedLabel } from "../components/ArchivedLabel";
 import { DateRangeField } from "../components/DateRangeField";
 import { ErrorText } from "../components/ErrorText";
 import { Gallery } from "../components/Gallery";
@@ -59,7 +60,9 @@ export function PremisePage() {
 
   return (
     <article className="premise">
-      <h1>{premiseTitle(p)}</h1>
+      <h1>
+        {premiseTitle(p)} <ArchivedLabel status={p.status} />
+      </h1>
       <p className="muted">
         {p.address.district}, {p.address.street} {p.address.house_number ?? ""}, {p.address.city}
       </p>

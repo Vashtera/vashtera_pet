@@ -5,7 +5,9 @@ import { Link, useParams } from "react-router";
 import { api } from "../api/client";
 import { ApiError, check, unwrap } from "../api/errors";
 import type { PremisePhoto } from "../api/types";
+import { ArchivedLabel } from "../components/ArchivedLabel";
 import { ErrorText } from "../components/ErrorText";
+import { Lightbox } from "../components/Lightbox";
 import { Photo } from "../components/Photo";
 import { en } from "../i18n/en";
 import {
@@ -31,6 +33,7 @@ export function PremisePhotosPage() {
   const queryClient = useQueryClient();
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const [problems, setProblems] = useState<string[]>([]);
+  const [full, setFull] = useState<number>(); // the photo opened in full
   const nextId = useRef(0);
   const t = en.photos;
 
@@ -114,7 +117,8 @@ export function PremisePhotosPage() {
         <Link to="/landlord">{t.back}</Link>
       </p>
       <h1>
-        {t.title}: {premise.address.street}, {premise.address.city}
+        {t.title}: {premise.address.street}, {premise.address.city}{" "}
+        <ArchivedLabel status={premise.status} />
       </h1>
       <p className="muted">{t.help(photos.length, MAX_PREMISE_PHOTOS)}</p>
 
@@ -122,7 +126,14 @@ export function PremisePhotosPage() {
         <ul className="photo-grid">
           {photos.map((photo, i) => (
             <li key={photo.id}>
-              <Photo url={photo.url} alt={t.position(i + 1, photos.length)} />
+              <button
+                type="button"
+                className="photo-button"
+                aria-label={t.openFull(i + 1)}
+                onClick={() => setFull(i)}
+              >
+                <Photo url={photo.url} alt={t.position(i + 1, photos.length)} />
+              </button>
               <button
                 type="button"
                 className="secondary"
@@ -137,6 +148,14 @@ export function PremisePhotosPage() {
             </li>
           ))}
         </ul>
+      )}
+      {full !== undefined && (
+        <Lightbox
+          photos={photos}
+          index={full}
+          onChange={setFull}
+          onClose={() => setFull(undefined)}
+        />
       )}
       <ErrorText error={remove.error} />
 

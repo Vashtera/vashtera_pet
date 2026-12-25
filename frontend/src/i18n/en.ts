@@ -88,6 +88,7 @@ export const en = {
   },
   premise: {
     notFound: "This premise does not exist.",
+    archived: "Archived",
     chooseDates: "Choose dates",
     hideDates: "Hide dates",
     floorNumber: (n: number) => `floor ${n}`,
@@ -198,6 +199,10 @@ export const en = {
       `${count} of ${max} photos. The first one is shown on the card. JPEG, PNG or WebP, up to 5 MB each.`,
     position: (n: number, total: number) => `Photo ${n} of ${total}`,
     show: (n: number) => `Show photo ${n}`,
+    openFull: (n: number) => `Open photo ${n} in full`,
+    close: "Close",
+    previous: "Previous",
+    next: "Next",
     delete: "Delete",
     deleteNumber: (n: number) => `Delete photo ${n}`,
     confirmDelete: "Delete this photo? You cannot undo this.",

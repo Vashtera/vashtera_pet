@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import type { ShortPremise } from "../api/types";
 import { en } from "../i18n/en";
 import { formatPrice, premiseTitle } from "../lib/format";
+import { ArchivedLabel } from "./ArchivedLabel";
 import { Photo } from "./Photo";
 
 /** Photo-first card used in search results and "my premises". */
@@ -11,7 +12,9 @@ export function PremiseCard({ premise }: { premise: ShortPremise }) {
   return (
     <Link to={`/premises/${premise.id}`} className="premise-card">
       <Photo url={premise.photos[0]?.url} alt="" />
-      <h3>{premiseTitle(premise)}</h3>
+      <h3>
+        {premiseTitle(premise)} <ArchivedLabel status={premise.status} />
+      </h3>
       <p className="muted">
         {address.district}, {address.city}
       </p>
@@ -37,6 +40,7 @@ export function ViewedCard({ premise }: { premise: ShortPremise }) {
       <Photo url={premise.photos[0]?.url} alt="" />
       <span>
         <strong>{premiseTitle(premise)}</strong>
+        <ArchivedLabel status={premise.status} />
         <span className="muted">{premise.address.city}</span>
         <span className="price">
           {formatPrice(premise.feature.price)} {en.common.currency}

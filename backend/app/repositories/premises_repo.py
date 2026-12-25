@@ -1,4 +1,5 @@
 import logging
+from collections.abc import Collection
 from decimal import Decimal
 from enum import StrEnum
 from uuid import UUID
@@ -16,6 +17,7 @@ from schemas.premises_scheme import (
 )
 from sqlalchemy import exists, func, select, update
 from sqlalchemy.dialects.postgresql import Range
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -109,7 +111,7 @@ class PremiseRepo:
             select(Premise)
             .join(Premise.address)
             .join(Premise.feature)
-            .where(*conditions)
+            .where(*conditions, Premise.status == PremiseStatuses.AVAILABLE)
         )
         total = await self.session.scalar(
             # A query inside another query: logically, the inner `SELECT` runs first,
@@ -135,6 +137,12 @@ class PremiseRepo:
         )
         result = await self.session.execute(stmt)
         return list(result.scalars().all()), total
+
+    async def get_statuses(self, premise_ids: Collection[UUID]) -> dict[UUID, str]:
+        """Return the current status of each premise that still exists."""
+        stmt = select(Premise.id, Premise.status).where(Premise.id.in_(premise_ids))
+        result = await self.session.execute(stmt)
+        return {premise_id: status for premise_id, status in result}
 
     async def list_by_landlord(self, landlord_id: UUID) -> list[Premise]:
         """Return all premises owned by a landlord, newest first."""
@@ -187,7 +195,7 @@ class PremiseRepo:
             # We need to retrieve the newly created premise and return it
             premise = await self.get_premise_by_id(db_premise.id)
             return premise
-        except Exception:
+        except SQLAlchemyError:
             logger.exception("Unexpected error while create premise")
             await self.session.rollback()
             raise
@@ -210,8 +218,9 @@ class PremiseRepo:
             .with_for_update()
             .execution_options(populate_existing=True)
         )
+        result = await self.session.execute(stmt)
         try:
-            premise = (await self.session.execute(stmt)).scalar_one_or_none()
+            premise = result.scalar_one_or_none()
             if premise is None:  # deleted by a parallel request
                 await self.session.rollback()
                 return []
@@ -219,7 +228,7 @@ class PremiseRepo:
             await self.session.delete(premise)
             await self.session.commit()
             return file_names
-        except Exception:
+        except SQLAlchemyError:
             # For example a foreign key violation: a booking still points here.
             await self.session.rollback()
             raise

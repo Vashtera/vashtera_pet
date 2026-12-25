@@ -18,6 +18,7 @@ class PhotoRepo:
         self, premise_id: UUID, *, lock: bool = False
     ) -> Premise | None:
         """Return a premise with its photos.
+        * means that everything following it can only be passed by name.
 
         Args:
             premise_id: The premise to load.
@@ -32,7 +33,8 @@ class PhotoRepo:
         )
         if lock:
             stmt = stmt.with_for_update()
-        return (await self.session.execute(stmt)).scalar_one_or_none()
+        result = await self.session.execute(stmt)
+        return result.scalar_one_or_none()
 
     async def get_photos(
         self, premise_ids: Collection[UUID]
@@ -45,7 +47,8 @@ class PhotoRepo:
                 .where(PremisePhoto.premise_id.in_(premise_ids))
                 .order_by(PremisePhoto.position)
             )
-            for photo in (await self.session.execute(stmt)).scalars():
+            result = await self.session.execute(stmt)
+            for photo in result.scalars():
                 photos[photo.premise_id].append(photo)
         return photos
 
@@ -57,4 +60,5 @@ class PhotoRepo:
             .with_for_update()
             .execution_options(populate_existing=True)
         )
-        return (await self.session.execute(stmt)).scalar_one()
+        result = await self.session.execute(stmt)
+        return result.scalar_one()

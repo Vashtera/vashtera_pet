@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import type { Booking } from "../api/types";
 import { en } from "../i18n/en";
 import { formatDate, formatMoney, premiseTitle } from "../lib/format";
+import { ArchivedLabel } from "./ArchivedLabel";
 import { Photo } from "./Photo";
 
 /** Booking rows; `actions` adds per-booking controls (used for the renter's list). */
@@ -20,7 +21,10 @@ export function BookingList({
           <Photo url={b.premise.photos?.[0]?.url} alt="" />
           <div>
             <div className="section-head">
-              <Link to={`/premises/${b.premise.id}`}>{premiseTitle(b.premise)}</Link>
+              <span>
+                <Link to={`/premises/${b.premise.id}`}>{premiseTitle(b.premise)}</Link>{" "}
+                <ArchivedLabel status={b.premise.status} />
+              </span>
               <span className={`status status-${b.status}`}>{en.booking.status[b.status]}</span>
             </div>
             <p className="muted">

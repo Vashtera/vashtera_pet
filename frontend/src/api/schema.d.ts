@@ -1001,6 +1001,8 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /** Status */
+            status: string;
             /** Premise Type */
             premise_type: string;
             feature: components["schemas"]["FeatureResponse"];

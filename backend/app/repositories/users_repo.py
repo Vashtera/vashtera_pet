@@ -8,6 +8,7 @@ from core.security import hash_password
 from models.users_model import PasswordResetToken, User
 from schemas.users_scheme import UserCreate, UserTopUpBalance
 from sqlalchemy import delete, func, select, update
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 logger = logging.getLogger(__name__)
@@ -88,7 +89,7 @@ class UserRepo:
             await self.session.commit()
             await self.session.refresh(new_user)
             return new_user
-        except Exception:
+        except SQLAlchemyError:
             logger.exception("Unexpected error while create user")
             await self.session.rollback()
             raise
@@ -156,7 +157,7 @@ class UserRepo:
             self.session.add(reset_token)
             await self.session.commit()
             await self.session.refresh(reset_token)
-        except Exception:
+        except SQLAlchemyError:
             logger.exception("Unexpected error while reset token")
             await self.session.rollback()
             raise

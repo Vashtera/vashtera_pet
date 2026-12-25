@@ -9,11 +9,10 @@ from models.premises_model import Premise, PremisePhoto
 from models.users_model import User
 from repositories.photos_repo import PhotoRepo
 from sqlalchemy.ext.asyncio import AsyncSession
+from utils.image_exceptions import ImageTooLargeError, InvalidImageError
 from utils.image_utils import (
     OUTPUT_CONTENT_TYPE,
     OUTPUT_EXTENSION,
-    ImageTooLargeError,
-    InvalidImageError,
     reencode_image,
 )
 from utils.s3_utils import PREMISE_PHOTOS, PROFILE_PICS, S3Storage, StorageError

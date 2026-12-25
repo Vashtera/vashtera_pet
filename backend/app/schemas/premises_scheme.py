@@ -71,6 +71,7 @@ class ShortPremiseResponse(ORMBase):
     # Not a DB column: the service fills it from the Redis counter.
     views: int = 0
     created_at: datetime
+    status: str
     premise_type: str
     feature: FeatureResponse
     address: ShortAddressResponse

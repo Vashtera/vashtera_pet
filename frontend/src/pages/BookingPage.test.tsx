@@ -19,6 +19,7 @@ const base: Booking = {
     id: "p1",
     views: 0,
     created_at: "2026-01-01T00:00:00Z",
+    status: "available",
     premise_type: "apartments",
     feature: { floor: 1, area: 40, rooms: 2, price: "100.00" },
     photos: [],

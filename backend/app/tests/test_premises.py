@@ -2,12 +2,14 @@
 
 from dataclasses import dataclass
 from datetime import date, timedelta
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 from cache.redis import RedisCacheBackend, get_cache
 from httpx import AsyncClient
 from main import app
+from models.premises_model import Premise
+from sqlalchemy import update
 from tests.helpers import (
     create_premise,
     hold,
@@ -67,6 +69,21 @@ async def test_search_without_filters_returns_everything(client, db_session):
 
     assert page["total"] == 3
     assert _ids(page) == {p.a, p.b, p.c}
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("status", ["pending", "archived"])
+@pytest.mark.parametrize("params", [{}, {"city": "Aktobe"}])
+async def test_search_hides_unavailable_premises(client, db_session, status, params):
+    """Pending and archived premises are not in the results or in the total."""
+    landlord = await register_and_login(client, "landlord")
+    visible = await create_premise(client, landlord)
+    await create_premise(client, landlord, status=status)
+
+    page = await _search(client, **params)
+
+    assert page["total"] == 1
+    assert _ids(page) == {visible}
 
 
 @pytest.mark.anyio
@@ -369,3 +386,29 @@ async def test_create_premise_requires_house_number(client: AsyncClient, missing
 
     assert resp.status_code == 422, resp.text
     assert resp.json()["detail"][0]["loc"] == ["body", "address", "house_number"]
+
+
+@pytest.mark.anyio
+async def test_archived_status_is_shown_everywhere(client, db_session):
+    """A premise archived after it was viewed is not shown with its old status."""
+    landlord = await register_and_login(client, "landlord")
+    user = await register_and_login(client, "user")
+    premise_id = await create_premise(client, landlord)
+    await _open(client, premise_id, user)  # saves a copy in the viewing history
+    await hold(client, user, premise_id, D, D + timedelta(days=2))
+    await db_session.execute(
+        update(Premise).where(Premise.id == UUID(premise_id)).values(status="archived")
+    )
+    await db_session.commit()
+
+    async def get(path: str, headers: dict):
+        return (await client.get(path, headers=headers)).json()
+
+    assert (await get(f"/api/premises/{premise_id}", user))["status"] == "archived"
+    for path, headers in (
+        ("/api/users/me/viewed", user),
+        ("/api/users/me/premises", landlord),
+    ):
+        assert [p["status"] for p in await get(path, headers)] == ["archived"]
+    [booking] = await get("/api/users/me/bookings", user)
+    assert booking["premise"]["status"] == "archived"

@@ -1,8 +1,13 @@
 import itertools
 from datetime import date
 from decimal import Decimal
+from uuid import UUID
 
+from database import get_db
 from httpx import AsyncClient, Response
+from main import app
+from models.premises_model import Premise
+from sqlalchemy import update
 
 
 async def create_test_user(
@@ -91,13 +96,30 @@ async def register_and_login(client: AsyncClient, name: str) -> dict[str, str]:
     return auth_header(token)
 
 
-async def create_premise(client: AsyncClient, headers: dict, **kwargs) -> str:
-    """Create a premise (see ``premise_payload`` for options) and return its id."""
+async def _set_premise_status(premise_id: str, status: str) -> None:
+    """Write the status directly, through the session of the active client fixture."""
+    async for session in app.dependency_overrides[get_db]():
+        await session.execute(
+            update(Premise).where(Premise.id == UUID(premise_id)).values(status=status)
+        )
+        await session.commit()
+
+
+async def create_premise(
+    client: AsyncClient, headers: dict, *, status: str = "available", **kwargs
+) -> str:
+    """Create a premise (see ``premise_payload`` for options) and return its id.
+
+    The API creates premises as ``pending``, which search does not show, so the
+    helper sets ``status`` afterwards.
+    """
     resp = await client.post(
         "/api/premises/new", json=premise_payload(**kwargs), headers=headers
     )
     assert resp.status_code == 201, resp.text
-    return resp.json()["id"]
+    premise_id = resp.json()["id"]
+    await _set_premise_status(premise_id, status)
+    return premise_id
 
 
 async def top_up(client: AsyncClient, headers: dict, amount: int) -> None:

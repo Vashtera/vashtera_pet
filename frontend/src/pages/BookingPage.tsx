@@ -5,6 +5,7 @@ import { Link, useParams } from "react-router";
 import { api } from "../api/client";
 import { ApiError, unwrap } from "../api/errors";
 import type { Booking } from "../api/types";
+import { ArchivedLabel } from "../components/ArchivedLabel";
 import { ErrorText } from "../components/ErrorText";
 import { Photo } from "../components/Photo";
 import { Loading } from "../components/States";
@@ -93,7 +94,8 @@ export function BookingPage() {
       <div className="booking-premise">
         <Photo url={booking.premise.photos?.[0]?.url} alt="" />
         <div>
-          <Link to={`/premises/${booking.premise.id}`}>{premiseTitle(booking.premise)}</Link>
+          <Link to={`/premises/${booking.premise.id}`}>{premiseTitle(booking.premise)}</Link>{" "}
+          <ArchivedLabel status={booking.premise.status} />
           <p className="muted">
             {booking.premise.address.city}, {booking.premise.address.street}
           </p>

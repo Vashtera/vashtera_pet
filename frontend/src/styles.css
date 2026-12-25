@@ -644,6 +644,55 @@ p.error[role="alert"] {
     max-height: 420px;
   }
 }
+button.photo-button,
+button.photo-button:hover:not(:disabled) {
+  display: block;
+  width: 100%;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius);
+  background: none;
+  cursor: zoom-in;
+}
+.lightbox {
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  padding: 1rem;
+  border: none;
+  background: rgb(12 27 31 / 0.95);
+  color: #fff;
+}
+.lightbox[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 1rem;
+}
+.lightbox :focus-visible {
+  outline-color: var(--sun);
+}
+.lightbox-close {
+  justify-self: end;
+}
+/* The whole photo: never cropped and never enlarged. */
+.lightbox img.photo {
+  place-self: center;
+  width: auto;
+  max-width: 100%;
+  max-height: 100%;
+  aspect-ratio: auto;
+  object-fit: contain;
+  border-radius: 0;
+}
+.lightbox-nav {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 1rem;
+}
 .gallery-thumbs {
   display: flex;
   flex-wrap: wrap;
@@ -908,6 +957,14 @@ button.thumb[aria-pressed="true"] {
 }
 .status-pending {
   background: #fef3c7;
+}
+.status-archived {
+  display: inline-block;
+  justify-self: start;
+  vertical-align: middle;
+  background: var(--text);
+  color: #fff;
+  font-family: "Onest", system-ui, sans-serif;
 }
 
 .demo-badge {

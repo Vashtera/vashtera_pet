@@ -144,6 +144,7 @@ class PremiseService:
                     await self.cache.set_for_viewing_history(user_id, cached)
                     await self.cache.fill_views([cached])
                     await self._fill_photos([cached])
+                    await self._fill_statuses([cached])
                     return cached
 
         premise = await self.session.get_premise_by_id(premise_id)
@@ -178,7 +179,17 @@ class PremiseService:
         items = [PremiseResponse.model_validate(item) for item in history]
         await self.cache.fill_views(items)
         await self._fill_photos(items)
+        await self._fill_statuses(items)
         return items
+
+    async def _fill_statuses(self, premises: list[PremiseResponse]) -> None:
+        """Set the current status on premises that come from the viewing history.
+
+        The history keeps old copies, and the premise may be archived by now.
+        """
+        statuses = await self.session.get_statuses([p.id for p in premises])
+        for premise in premises:
+            premise.status = statuses.get(premise.id, premise.status)
 
     async def _fill_photos(self, premises: list[PremiseResponse]) -> None:
         """Set the current photos on premises that come from the viewing history.
@@ -268,7 +279,7 @@ class PremiseService:
             )
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
-                detail="This premise has bookings and cannot be deleted.",
+                detail="This premise has bookings and cannot be deleted, add your premise in archive.",
             )
 
         try:
@@ -281,7 +292,7 @@ class PremiseService:
             )
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
-                detail="This premise has bookings and cannot be deleted.",
+                detail="This premise has bookings and cannot be deleted, add your premise in archive.",
             )
         await self.storage.delete(PREMISE_PHOTOS, photo_files)
 
