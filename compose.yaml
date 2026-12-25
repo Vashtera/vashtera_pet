@@ -82,6 +82,9 @@ networks:
     ipam:
       config:
         - subnet: 172.30.0.0/24
+          # Fixed, because nginx trusts exactly this address: Caddy on the host
+          # reaches the published port 8080 through it (frontend/nginx.conf).
+          gateway: 172.30.0.1
 
 volumes:
   db-data:
