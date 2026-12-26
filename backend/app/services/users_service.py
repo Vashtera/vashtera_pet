@@ -46,17 +46,22 @@ class UserService:
             HTTP_400 - In case the username and email already exist.
         """
         existing_username = await self.session.get_user_by_username(user.username)
-        if existing_username:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Username already exist",
-            )
 
         existing_user_email = await self.session.get_user_by_email(user.email)
-        if existing_user_email:
+
+        existing_user_phone_number = await self.session.get_user_by_phone_number(
+            user.contact_number
+        )
+        if existing_user_phone_number and len(existing_user_phone_number) > 12:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Email already exist",
+                detail="Contact number lenght is too long",
+            )
+
+        if existing_user_email or existing_username or existing_user_phone_number:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Email, username or phone number already exist",
             )
 
         return await self.session.create_user(user)

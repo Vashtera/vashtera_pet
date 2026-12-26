@@ -67,6 +67,20 @@ class UserRepo:
         result = await self.session.execute(stmt)
         return result.scalars().first()
 
+    async def get_user_by_phone_number(self, phone_number: str) -> User | None:
+        """
+        Get user by his phone number
+
+        Args:
+            phone_number: str, the contact number of the user we want to retrieve
+
+        Returns:
+            Returns the user according to the `UserPublic` or `UserPrivate` schema or None
+        """
+        stmt = select(User).where(User.contact_number == phone_number)
+        result = await self.session.execute(stmt)
+        return result.scalars().first()
+
     async def create_user(self, user_data: UserCreate) -> User | None:
         """
         Creating a user based on the data provided according to the UserCreate schema
