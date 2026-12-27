@@ -102,7 +102,7 @@ it("shows the server's message for a 409 and reloads the list", async () => {
   expect(screen.getByRole("alert")).toBeInTheDocument();
 });
 
-it.each(["user", "landlord"])("is hidden from the role %s", async (other) => {
+it.each(["user", "landlord", "admin"])("is hidden from the role %s", async (other) => {
   role = other;
   openPage();
   expect(await screen.findByText(en.notFound)).toBeInTheDocument();

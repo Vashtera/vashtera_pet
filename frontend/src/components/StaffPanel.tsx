@@ -1,14 +1,13 @@
-import { Link } from "react-router";
-
-import { en } from "../i18n/en";
+import type { ReactNode } from "react";
 
 interface Props {
   title: string;
   profile: { username: string; email: string } | undefined;
+  children?: ReactNode;
 }
 
-/** The part that the admin and moderator pages share: who is signed in and the queue. */
-export function StaffPanel({ title, profile }: Props) {
+/** The header of the admin and moderator pages: the title and who is signed in. */
+export function StaffPanel({ title, profile, children }: Props) {
   return (
     <section className="card">
       <h1>{title}</h1>
@@ -17,9 +16,7 @@ export function StaffPanel({ title, profile }: Props) {
           {profile.username} · {profile.email}
         </p>
       )}
-      <Link to="/moderation" className="button">
-        {en.staff.viewPending}
-      </Link>
+      {children}
     </section>
   );
 }

@@ -73,13 +73,6 @@ describe.each([
     expect(screen.getByRole("link", { name: nav })).toHaveAttribute("href", path);
   });
 
-  it("leads to the premises awaiting approval", async () => {
-    role = own;
-    openPage(path);
-    fireEvent.click(await screen.findByRole("link", { name: t.viewPending }));
-    expect(await screen.findByText(en.moderation.empty)).toBeInTheDocument();
-  });
-
   it.each(["user", "landlord", "moderator", "admin"].filter((r) => r !== own))(
     "is hidden from the role %s",
     async (other) => {
@@ -99,17 +92,19 @@ describe.each([
   });
 });
 
-it("shows an admin the server's refusal of the pending list", async () => {
-  // The backend currently lets only moderators read the list.
-  get.mockImplementation((path: string) =>
-    Promise.resolve(
-      path === "/api/users/me"
-        ? ok({ id: OWN_ID, username: "boss", balance: "0.00", role: "admin" })
-        : fail(403, "User have no rights"),
-    ),
-  );
-  openPage("/moderation");
-  expect(await screen.findByRole("alert")).toHaveTextContent("User have no rights");
+it("leads a moderator to the premises awaiting approval", async () => {
+  role = "moderator";
+  openPage("/moderator");
+  fireEvent.click(await screen.findByRole("link", { name: t.viewPending }));
+  expect(await screen.findByText(en.moderation.empty)).toBeInTheDocument();
+});
+
+it("offers an admin no way to the premises awaiting approval", async () => {
+  openPage("/admin");
+  expect(await screen.findByRole("heading", { name: t.adminTitle })).toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: t.viewPending })).not.toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: en.nav.moderation })).not.toBeInTheDocument();
+  expect(requested("/api/premises/pending")).toBe(false);
 });
 
 describe("granting the moderator role", () => {

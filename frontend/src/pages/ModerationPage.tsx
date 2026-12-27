@@ -8,7 +8,7 @@ import { ErrorText } from "../components/ErrorText";
 import { Gallery } from "../components/Gallery";
 import { Empty, Loading } from "../components/States";
 import { en } from "../i18n/en";
-import { isAdmin, isModerator, useMe } from "../lib/auth";
+import { isModerator, useMe } from "../lib/auth";
 import { formatPrice, premiseTitle } from "../lib/format";
 
 const PAGE_SIZE = 20;
@@ -18,10 +18,10 @@ interface Decision {
   action: "approve" | "reject";
 }
 
-/** Premises awaiting approval, for moderators and admins. The server checks the role as well. */
+/** Premises awaiting approval, for moderators. The server checks the role as well. */
 export function ModerationPage() {
   const { data: me } = useMe();
-  const allowed = isModerator(me) || isAdmin(me);
+  const allowed = isModerator(me);
   const queryClient = useQueryClient();
   const [offset, setOffset] = useState(0);
   const t = en.moderation;
