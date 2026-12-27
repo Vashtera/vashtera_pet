@@ -80,7 +80,7 @@ async def search_premises(
     "/pending", response_model=PendingPremisePage, status_code=status.HTTP_200_OK
 )
 async def list_pending_premises(
-    current_moderator: CurrentModerator | CurrentAdmin,
+    current_moderator: CurrentModerator,
     limit: Annotated[int, Query(ge=1, le=50)] = 20,
     offset: Annotated[int, Query(ge=0)] = 0,
     db: PremiseService = Depends(get_premise_service),
