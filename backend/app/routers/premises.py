@@ -190,7 +190,6 @@ async def update_premise(
 async def update_premise_status_to_available(
     premise_id: UUID,
     current_moderator: CurrentModerator,
-    current_admin: CurrentAdmin,
     db: PremiseService = Depends(get_premise_service),
 ):
     await db.update_premise_status_to_available(premise_id)
@@ -200,7 +199,6 @@ async def update_premise_status_to_available(
 async def update_premise_status_to_cancelled(
     premise_id: UUID,
     current_moderator: CurrentModerator,
-    current_admin: CurrentAdmin,
     db: PremiseService = Depends(get_premise_service),
 ):
     await db.update_premise_status_to_cancelled(premise_id)
