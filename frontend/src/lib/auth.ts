@@ -21,6 +21,11 @@ export function useMe() {
   });
 }
 
+/** The same rule as `CurrentAdmin` in the backend. */
+export function isAdmin(user: User | null | undefined): boolean {
+  return user?.role === "admin";
+}
+
 /** The same rule as `CurrentModerator` in the backend: only this role, not admins. */
 export function isModerator(user: User | null | undefined): boolean {
   return user?.role === "moderator";

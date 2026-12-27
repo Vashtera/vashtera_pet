@@ -3,11 +3,13 @@ import { Route, Routes } from "react-router";
 import { Layout } from "./components/Layout";
 import { RequireAuth } from "./components/RequireAuth";
 import { en } from "./i18n/en";
+import { AdminPage } from "./pages/AdminPage";
 import { BookingPage } from "./pages/BookingPage";
 import { BookingStartPage } from "./pages/BookingStartPage";
 import { HomePage } from "./pages/HomePage";
 import { LandlordPage } from "./pages/LandlordPage";
 import { ModerationPage } from "./pages/ModerationPage";
+import { ModeratorPage } from "./pages/ModeratorPage";
 import { MyBookingsPage } from "./pages/MyBookingsPage";
 import { ChangePasswordPage, ForgotPasswordPage, ResetPasswordPage } from "./pages/PasswordPages";
 import { PremisePage } from "./pages/PremisePage";
@@ -35,6 +37,8 @@ export function App() {
         <Route path="landlord" element={guard(<LandlordPage />)} />
         <Route path="landlord/premises/:id/photos" element={guard(<PremisePhotosPage />)} />
         <Route path="moderation" element={guard(<ModerationPage />)} />
+        <Route path="moderator" element={guard(<ModeratorPage />)} />
+        <Route path="admin" element={guard(<AdminPage />)} />
         <Route path="top-up" element={guard(<TopUpPage />)} />
         <Route path="*" element={<p>{en.notFound}</p>} />
       </Route>

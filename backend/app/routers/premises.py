@@ -1,7 +1,7 @@
 from typing import Annotated
 from uuid import UUID
 
-from auth import CurrentModerator, CurrentUser, OptionalCurrentUser
+from auth import CurrentAdmin, CurrentModerator, CurrentUser, OptionalCurrentUser
 from cache.redis import RedisCacheBackend, get_cache
 from database import get_db
 from fastapi import APIRouter, Depends, Query, UploadFile, status
@@ -80,7 +80,7 @@ async def search_premises(
     "/pending", response_model=PendingPremisePage, status_code=status.HTTP_200_OK
 )
 async def list_pending_premises(
-    current_moderator: CurrentModerator,
+    current_moderator: CurrentModerator | CurrentAdmin,
     limit: Annotated[int, Query(ge=1, le=50)] = 20,
     offset: Annotated[int, Query(ge=0)] = 0,
     db: PremiseService = Depends(get_premise_service),
@@ -189,7 +189,7 @@ async def update_premise(
 )
 async def update_premise_status_to_available(
     premise_id: UUID,
-    current_moderator: CurrentModerator,
+    current_moderator: CurrentModerator | CurrentAdmin,
     db: PremiseService = Depends(get_premise_service),
 ):
     await db.update_premise_status_to_available(premise_id)
@@ -198,7 +198,7 @@ async def update_premise_status_to_available(
 @router.patch("/moderator/premises/{premise_id}/reject", status_code=status.HTTP_200_OK)
 async def update_premise_status_to_cancelled(
     premise_id: UUID,
-    current_moderator: CurrentModerator,
+    current_moderator: CurrentModerator | CurrentAdmin,
     db: PremiseService = Depends(get_premise_service),
 ):
     await db.update_premise_status_to_cancelled(premise_id)

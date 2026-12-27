@@ -360,6 +360,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/users/moderator": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Moderator
+         * @description Return the current moderator's profile, including the balance.
+         */
+        get: operations["read_moderator_api_users_moderator_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/users/admin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Admin
+         * @description Return the current admin's profile, including the balance.
+         */
+        get: operations["read_admin_api_users_admin_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/users/me/avatar": {
         parameters: {
             query?: never;
@@ -746,6 +786,29 @@ export interface components {
             /** House Number */
             house_number: number;
         };
+        /** AdminPrivate */
+        AdminPrivate: {
+            /** Username */
+            username: string;
+            /**
+             * Email
+             * Format: email
+             */
+            email: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Image File */
+            image_file: string | null;
+            /** Image Path */
+            image_path: string;
+            /** Contact Number */
+            contact_number: string | null;
+            /** Role */
+            role: string;
+        };
         /** Body_add_premise_photo_api_premises__premise_id__photos_post */
         Body_add_premise_photo_api_premises__premise_id__photos_post: {
             /** File */
@@ -925,6 +988,29 @@ export interface components {
             username: string;
             /** Image File */
             image_file?: string | null;
+        };
+        /** ModeratorPrivate */
+        ModeratorPrivate: {
+            /** Username */
+            username: string;
+            /**
+             * Email
+             * Format: email
+             */
+            email: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Image File */
+            image_file: string | null;
+            /** Image Path */
+            image_path: string;
+            /** Contact Number */
+            contact_number: string | null;
+            /** Role */
+            role: string;
         };
         /**
          * PendingPremisePage
@@ -1622,6 +1708,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UserPrivate"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_moderator_api_users_moderator_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModeratorPrivate"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_admin_api_users_admin_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminPrivate"];
                 };
             };
             /** @description Validation Error */
