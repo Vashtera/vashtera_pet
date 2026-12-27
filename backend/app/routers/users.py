@@ -4,6 +4,7 @@ from uuid import UUID
 
 from auth import (
     CurrentAdmin,
+    CurrentModerator,
     CurrentUser,
     clear_auth_cookie,
     create_access_token,
@@ -19,8 +20,10 @@ from routers.premises import get_photo_service, get_premise_service
 from schemas.bookings_scheme import BookingResponse
 from schemas.premises_scheme import PremiseResponse, ShortPremiseResponse
 from schemas.users_scheme import (
+    AdminPrivate,
     ChangePasswordRequest,
     ForgotPasswordRequest,
+    ModeratorPrivate,
     ResetPasswordRequest,
     Token,
     UserCreate,
@@ -135,11 +138,24 @@ async def sign_out(response: Response) -> None:
     clear_auth_cookie(response)
 
 
-# TODO
 @router.get("/me", response_model=UserPrivate, status_code=status.HTTP_200_OK)
 async def read_me(user: CurrentUser):
     """Return the current user's profile, including the balance."""
     return user
+
+
+@router.get(
+    "/moderator", response_model=ModeratorPrivate, status_code=status.HTTP_200_OK
+)
+async def read_moderator(moderator: CurrentModerator):
+    """Return the current moderator's profile, including the balance."""
+    return moderator
+
+
+@router.get("/admin", response_model=AdminPrivate, status_code=status.HTTP_200_OK)
+async def read_admin(admin: CurrentAdmin):
+    """Return the current admin's profile, including the balance."""
+    return admin
 
 
 @router.put("/me/avatar", response_model=UserPrivate, status_code=status.HTTP_200_OK)

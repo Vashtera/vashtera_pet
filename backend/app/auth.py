@@ -9,7 +9,7 @@ from fastapi import Cookie, Depends, HTTPException, Response, status
 from fastapi.security import OAuth2PasswordBearer
 from models.users_model import User
 from pwdlib import PasswordHash
-from repositories.users_repo import UserRepo
+from repositories.users_repo import Roles, UserRepo
 from sqlalchemy.ext.asyncio import AsyncSession
 
 password_hash = PasswordHash.recommended()
@@ -135,7 +135,7 @@ async def get_current_user(
 
 async def get_admin(user: Annotated[User, Depends(get_current_user)]):
     try:
-        if user.role != "admin":
+        if user.role != Roles.ADMIN:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN, detail="User have no rights"
             )
@@ -146,7 +146,7 @@ async def get_admin(user: Annotated[User, Depends(get_current_user)]):
 
 async def get_moderator(user: Annotated[User, Depends(get_current_user)]):
     try:
-        if user.role != "moderator":
+        if user.role != Roles.MODERATOR:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN, detail="User have no rights"
             )
