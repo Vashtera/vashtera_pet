@@ -38,6 +38,31 @@ class UserPublic(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+class ModeratorPrivate(UserBase):
+    id: UUID
+    image_file: str | None
+    image_path: str
+    contact_number: str | None
+    role: str
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class ModeratorPublic(BaseModel):
+    username: str
+    role: str
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class AdminPrivate(ModeratorPrivate):
+    pass
+
+
+class AdminPublic(ModeratorPublic):
+    pass
+
+
 class UserTopUpBalance(BaseModel):
     sum: Decimal = Field(gt=0)
 
