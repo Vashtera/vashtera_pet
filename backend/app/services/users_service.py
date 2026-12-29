@@ -49,7 +49,7 @@ class UserService:
 
         existing_user_email = await self.session.get_user_by_email(user.email)
 
-        existing_user_phone_number = await self.session.get_user_by_phone_number(
+        existing_user_phone_number = await self.session.get_users_phone_number(
             user.contact_number
         )
         if existing_user_phone_number and len(existing_user_phone_number) > 12:

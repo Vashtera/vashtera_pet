@@ -67,7 +67,7 @@ class UserRepo:
         result = await self.session.execute(stmt)
         return result.scalars().first()
 
-    async def get_user_by_phone_number(self, phone_number: str) -> User | None:
+    async def get_users_phone_number(self, phone_number: str) -> User | None:
         """
         Get user by his phone number
 
@@ -77,7 +77,7 @@ class UserRepo:
         Returns:
             Returns the user according to the `UserPublic` or `UserPrivate` schema or None
         """
-        stmt = select(User).where(User.contact_number == phone_number)
+        stmt = select(User.contact_number).where(User.contact_number == phone_number)
         result = await self.session.execute(stmt)
         return result.scalars().first()
 

@@ -64,10 +64,11 @@ class PaymentRepo:
         Returns:
             The newly created payment model.
         """
-        new_payment = Payment(**payment_data.model_dump())
-        self.session.add(new_payment)
-        await self.session.flush()
-        return new_payment
+        if payment_data.total > 0:
+            new_payment = Payment(**payment_data.model_dump())
+            self.session.add(new_payment)
+            await self.session.flush()
+            return new_payment
 
     async def update_status_to_released(
         self, payment_id: UUID

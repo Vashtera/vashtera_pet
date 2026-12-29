@@ -10,8 +10,8 @@ class UserBase(BaseModel):
 
 
 class UserCreate(UserBase):
-    contact_number: str = Field(min_length=1, max_length=12)
-    password: str = Field(min_length=8)
+    contact_number: str = Field(..., min_length=1, max_length=12)
+    password: str = Field(min_length=8, max_length=64)
 
 
 class UserUpdate(UserBase):
@@ -23,7 +23,7 @@ class UserPrivate(UserBase):
     image_file: str | None
     image_path: str
     contact_number: str | None
-    balance: Decimal
+    balance: Decimal | None = Field(default=None, ge=0, max_length=9)
     role: str
 
     model_config = ConfigDict(from_attributes=True)

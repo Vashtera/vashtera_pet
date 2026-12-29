@@ -38,7 +38,7 @@ class FeatureResponse(ORMBase):
     area: float
     rooms: int
     # Decimal, not int: an int would silently drop the cents of the price.
-    price: Decimal
+    price: Decimal = Field(gt=0, max_length=9)
 
 
 class FeatureCreate(FeatureResponse):

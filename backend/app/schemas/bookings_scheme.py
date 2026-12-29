@@ -3,7 +3,7 @@ from decimal import Decimal
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 from schemas.premises_scheme import ShortPremiseResponse
 
 
@@ -36,7 +36,7 @@ class BookingResponse(BaseModel):
     date_from: date
     date_to: date
     status: Literal["pending", "confirmed", "completed", "cancelled", "expired"]
-    total_price: Decimal
+    total_price: Decimal = Field(gt=0, max_length=9)
     payment_id: UUID | None
     expires_at: datetime
     seconds_left: int
