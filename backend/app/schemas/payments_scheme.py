@@ -11,14 +11,14 @@ class PaymentBase(BaseModel):
     from_user: UserPublic
     to_landlord: UserPrivate
     for_premise: PremiseResponse
-    total: Decimal = Field(gt=0, max_length=9)
+    total: Decimal = Field(gt=0)
 
 
 class PaymentCreate(BaseModel):
     from_user_id: UUID
     to_landlord_id: UUID
     for_premise_id: UUID
-    total: Decimal = Field(gt=0, max_length=9)
+    total: Decimal = Field(gt=0)
 
     model_config = ConfigDict(
         from_attributes=True,

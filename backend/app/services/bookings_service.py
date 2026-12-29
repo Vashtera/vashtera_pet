@@ -342,6 +342,16 @@ class BookingService:
                     total=total_price,
                 )
             )
+            if payment is None:
+                logger.warning(
+                    "Payment rejected: payment is None, renter_id=%s, total=%s",
+                    renter_id,
+                    total_price,
+                )
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Payment is None, because total is less than 0",
+                )
             await self.booking_repo.set_payment(booking_id, payment.id)
             await self.session.commit()
         except HTTPException:

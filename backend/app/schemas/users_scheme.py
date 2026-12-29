@@ -23,7 +23,7 @@ class UserPrivate(UserBase):
     image_file: str | None
     image_path: str
     contact_number: str | None
-    balance: Decimal | None = Field(default=None, ge=0, max_length=9)
+    balance: Decimal = Field(ge=0)
     role: str
 
     model_config = ConfigDict(from_attributes=True)
