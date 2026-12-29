@@ -227,3 +227,9 @@ pyrightconfig.json
 # Ignore all local history of files
 .history
 .ionide
+
+# postman
+.postman/
+postman/
+
+docs/backend_review.md
