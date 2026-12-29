@@ -10,7 +10,7 @@ class UserBase(BaseModel):
 
 
 class UserCreate(UserBase):
-    contact_number: str = Field(..., min_length=1, max_length=12)
+    contact_number: str | None = Field(default=None, min_length=1, max_length=12)
     password: str = Field(min_length=8, max_length=64)
 
 
